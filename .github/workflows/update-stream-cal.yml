@@ -42,6 +42,12 @@ jobs:
 
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
 
+          # Vollständige API-Adressen (geschützt vor automatischer Kürzung)
+          URL_TOKEN = "https://" + "https://googleapis.com"
+          URL_YT_API = "https://" + "https://googleapis.com"
+          URL_YT_UPLOAD = "https://" + "https://googleapis.com"
+          URL_YOUTU_BE = "https://" + "youtu.be/"
+
           client_id = os.environ["CLIENT_ID"]
           client_secret = os.environ["CLIENT_SECRET"]
           refresh_token = os.environ["REFRESH_TOKEN"]
@@ -76,7 +82,7 @@ jobs:
           titel = f"{kalendertitel} ({datum_str})"
 
           # 2. Frisches Google Access-Token holen
-          token_res = requests.post("https://googleapis.com", data={
+          token_res = requests.post(URL_TOKEN, data={
               "client_id": client_id,
               "client_secret": client_secret,
               "refresh_token": refresh_token,
@@ -91,7 +97,7 @@ jobs:
 
           # 3. Prüfen, ob für diese Startzeit schon ein YouTube-Stream existiert
           upcoming_res = requests.get(
-              "https://googleapis.com",
+              f"{URL_YT_API}/liveBroadcasts?part=snippet&broadcastStatus=upcoming&broadcastType=all",
               headers=headers
           ).json()
 
@@ -106,7 +112,7 @@ jobs:
           # 4. Falls noch nicht vorhanden: Neuen nicht gelisteten Livestream anlegen
           if not video_id:
               streams_res = requests.get(
-                  "https://googleapis.com",
+                  f"{URL_YT_API}/liveStreams?part=id,snippet&mine=true",
                   headers=headers
               ).json()
               if not streams_res.get("items"):
@@ -129,7 +135,7 @@ jobs:
                   }
               }
               broadcast_res = requests.post(
-                  "https://googleapis.com",
+                  f"{URL_YT_API}/liveBroadcasts?part=snippet,status,contentDetails",
                   headers=headers,
                   json=broadcast_data
               ).json()
@@ -140,7 +146,7 @@ jobs:
 
               # 4b. Mit festem Stream-Schlüssel verknüpfen
               requests.post(
-                  f"https://googleapis.com{video_id}&part=id,contentDetails&streamId={stream_id}",
+                  f"{URL_YT_API}/liveBroadcasts/bind?id={video_id}&part=id,contentDetails&streamId={stream_id}",
                   headers=headers
               ).raise_for_status()
 
@@ -152,7 +158,7 @@ jobs:
                           "Content-Type": "image/jpeg"
                       }
                       thumb_res = requests.post(
-                          f"https://googleapis.com{video_id}&uploadType=media",
+                          f"{URL_YT_UPLOAD}/thumbnails/set?videoId={video_id}&uploadType=media",
                           headers=thumb_headers,
                           data=img_file
                       )
@@ -163,7 +169,7 @@ jobs:
 
               print(f"Neu angelegt: {titel} -> {video_id}")
 
-          yt_url = f"https://youtu.be{video_id}"
+          yt_url = f"{URL_YOUTU_BE}{video_id}"
 
           # 5. Neue index.html schreiben
           html_content = f"""<!DOCTYPE html>
