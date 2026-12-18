@@ -15,12 +15,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Repository laden
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Python einrichten
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
       - name: Abhängigkeiten installieren
         run: pip install requests pytz icalendar recurring-ical-events
@@ -55,14 +55,12 @@ jobs:
           cal_res.raise_for_status()
           calendar = icalendar.Calendar.from_ical(cal_res.content)
           
-          # Löst auch wiederkehrende Serientermine (z. B. Sonntag/Donnerstag) auf
           events = recurring_ical_events.of(calendar).between(now, now + timedelta(days=14))
 
           if not events:
               print("Kein Livestream-Termin in den nächsten 14 Tagen im Kalender gefunden.")
               exit(0)
 
-          # Den zeitlich nächsten Termin heraussuchen
           def get_start(event):
               dt = event.get("DTSTART").dt
               if not isinstance(dt, datetime):
@@ -84,10 +82,14 @@ jobs:
               "refresh_token": refresh_token,
               "grant_type": "refresh_token"
           }).json()
+
+          if "access_token" not in token_res:
+              raise Exception(f"Token-Fehler: {token_res}")
+
           access_token = token_res["access_token"]
           headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
 
-          # 3. Prüfen, ob für diese Startzeit schon ein YouTube-Stream existiert (verhindert Duplikate)
+          # 3. Prüfen, ob für diese Startzeit schon ein YouTube-Stream existiert
           upcoming_res = requests.get(
               "https://googleapis.com",
               headers=headers
@@ -136,12 +138,6 @@ jobs:
                   raise Exception(f"Fehler beim Erstellen: {broadcast_res}")
               video_id = broadcast_res["id"]
 
-              requests.post(
-                  f"https://googleapis.com{video_id}&part=id,contentDetails&streamId={stream_id}",
-                  headers=headers
-              ).raise_for_status()
-              print(f"Neu angelegt: {titel} -> {video_id}")
-             
               # 4b. Mit festem Stream-Schlüssel verknüpfen
               requests.post(
                   f"https://googleapis.com{video_id}&part=id,contentDetails&streamId={stream_id}",
@@ -156,7 +152,7 @@ jobs:
                           "Content-Type": "image/jpeg"
                       }
                       thumb_res = requests.post(
-                          f"https://googleapis.com{video_id}",
+                          f"https://googleapis.com{video_id}&uploadType=media",
                           headers=thumb_headers,
                           data=img_file
                       )
