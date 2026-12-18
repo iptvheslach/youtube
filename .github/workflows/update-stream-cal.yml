@@ -1,0 +1,172 @@
+name: Livestream aus Kalender anlegen & verlinken
+
+on:
+  schedule:
+    # Läuft täglich um 05:00 Uhr UTC (06:00 Uhr Winterzeit / 07:00 Uhr Sommerzeit)
+    - cron: '0 5 * * *'
+  # Ermöglicht jederzeit einen manuellen Start
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  calendar-to-youtube:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Abhängigkeiten installieren
+        run: pip install requests pytz icalendar recurring-ical-events
+
+      - name: Kalender prüfen, YouTube-Stream anlegen und index.html aktualisieren
+        env:
+          CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          ICAL_URL: ${{ secrets.ICAL_URL }}
+        run: |
+          python3 - << 'EOF'
+          import os
+          import requests
+          from datetime import datetime, timedelta
+          import pytz
+          import icalendar
+          import recurring_ical_events
+
+          BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
+
+          client_id = os.environ["CLIENT_ID"]
+          client_secret = os.environ["CLIENT_SECRET"]
+          refresh_token = os.environ["REFRESH_TOKEN"]
+          ical_url = os.environ["ICAL_URL"]
+
+          tz = pytz.timezone("Europe/Berlin")
+          now = datetime.now(tz)
+
+          # 1. Kalender herunterladen und die nächsten 14 Tage nach Terminen durchsuchen
+          cal_res = requests.get(ical_url)
+          cal_res.raise_for_status()
+          calendar = icalendar.Calendar.from_ical(cal_res.content)
+          
+          # Löst auch wiederkehrende Serientermine (z. B. jeden Sonntag/Donnerstag) sauber auf
+          events = recurring_ical_events.of(calendar).between(now, now + timedelta(days=14))
+
+          if not events:
+              print("Kein Livestream-Termin in den nächsten 14 Tagen im Kalender gefunden.")
+              exit(0)
+
+          # Den zeitlich nächsten Termin heraussuchen
+          def get_start(event):
+              dt = event.get("DTSTART").dt
+              if not isinstance(dt, datetime):
+                  dt = datetime.combine(dt, datetime.min.time())
+              return dt.astimezone(tz) if dt.tzinfo else tz.localize(dt)
+
+          next_event = min(events, key=get_start)
+          start_time = get_start(next_event)
+          
+          datum_str = start_time.strftime("%d.%m.%Y")
+          iso_start_time = start_time.isoformat()
+          kalendertitel = str(next_event.get("SUMMARY", "Gottesdienst"))
+          titel = f"{kalendertitel} ({datum_str})"
+
+          # 2. Frisches Google Access-Token holen
+          token_res = requests.post("https://googleapis.com", data={
+              "client_id": client_id,
+              "client_secret": client_secret,
+              "refresh_token": refresh_token,
+              "grant_type": "refresh_token"
+          }).json()
+          access_token = token_res["access_token"]
+          headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
+
+          # 3. Prüfen, ob genau für diese Startzeit schon ein YouTube-Stream existiert (verhindert Duplikate!)
+          upcoming_res = requests.get(
+              "https://googleapis.com",
+              headers=headers
+          ).json()
+
+          video_id = None
+          for item in upcoming_res.get("items", []):
+              existing_start = item["snippet"].get("scheduledStartTime", "")
+              if existing_start.startswith(start_time.strftime("%Y-%m-%dT%H:%M")):
+                  video_id = item["id"]
+                  print(f"Stream existiert bereits im YouTube Studio: {titel} -> {video_id}")
+                  break
+
+          # 4. Falls noch nicht vorhanden: Neuen nicht gelisteten Livestream anlegen
+          if not video_id:
+              streams_res = requests.get(
+                  "https://googleapis.com",
+                  headers=headers
+              ).json()
+              if not streams_res.get("items"):
+                  raise Exception("Kein Stream-Schlüssel im YouTube Studio gefunden!")
+              stream_id = streams_res["items"][0]["id"]
+
+              broadcast_data = {
+                  "snippet": {
+                      "title": titel,
+                      "description": BESCHREIBUNG,
+                      "scheduledStartTime": iso_start_time
+                  },
+                  "status": {
+                      "privacyStatus": "unlisted",
+                      "selfDeclaredMadeForKids": False
+                  },
+                  "contentDetails": {
+                      "enableAutoStart": True,
+                      "enableAutoStop": True
+                  }
+              }
+              broadcast_res = requests.post(
+                  "https://googleapis.com",
+                  headers=headers,
+                  json=broadcast_data
+              ).json()
+
+              if "id" not in broadcast_res:
+                  raise Exception(f"Fehler beim Erstellen: {broadcast_res}")
+              video_id = broadcast_res["id"]
+
+              requests.post(
+                  f"https://googleapis.com{video_id}&part=id,contentDetails&streamId={stream_id}",
+                  headers=headers
+              ).raise_for_status()
+              print(f"Neu angelegt: {titel} -> {video_id}")
+
+          yt_url = f"https://youtu.be{video_id}"
+
+          # 5. Neue index.html schreiben
+          html_content = f"""<!DOCTYPE html>
+          <html lang="de">
+          <head>
+            <meta charset="UTF-8">
+            <title>{titel}</title>
+            <meta http-equiv="refresh" content="0; url={yt_url}">
+            <script>
+              window.location.href = "{yt_url}";
+            </script>
+          </head>
+          <body>
+            <p>Du wirst zum Livestream ({titel}) weitergeleitet. Falls nichts passiert, <a href="{yt_url}">klicke bitte hier</a>.</p>
+          </body>
+          </html>
+          """
+          with open("index.html", "w", encoding="utf-8") as f:
+              f.write(html_content)
+          EOF
+
+      - name: Änderung auf GitHub speichern
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add index.html
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Kalender-Sync: Livestream aktualisiert" && git push)
