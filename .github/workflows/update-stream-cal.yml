@@ -141,6 +141,31 @@ jobs:
                   headers=headers
               ).raise_for_status()
               print(f"Neu angelegt: {titel} -> {video_id}")
+             
+              # 4b. Mit festem Stream-Schlüssel verknüpfen
+              requests.post(
+                  f"https://googleapis.com{video_id}&part=id,contentDetails&streamId={stream_id}",
+                  headers=headers
+              ).raise_for_status()
+
+              # 4c. Thumbnail hochladen (falls thumbnail.jpg im Repository liegt)
+              if os.path.exists("thumbnail.jpg"):
+                  with open("thumbnail.jpg", "rb") as img_file:
+                      thumb_headers = {
+                          "Authorization": f"Bearer {access_token}",
+                          "Content-Type": "image/jpeg"
+                      }
+                      thumb_res = requests.post(
+                          f"https://googleapis.com{video_id}",
+                          headers=thumb_headers,
+                          data=img_file
+                      )
+                      if thumb_res.status_code == 200:
+                          print("Thumbnail erfolgreich hochgeladen!")
+                      else:
+                          print(f"Hinweis: Thumbnail konnte nicht gesetzt werden: {thumb_res.text}")
+
+              print(f"Neu angelegt: {titel} -> {video_id}")
 
           yt_url = f"https://youtu.be{video_id}"
 
