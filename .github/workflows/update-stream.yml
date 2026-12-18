@@ -1,0 +1,71 @@
+name: YouTube Livestream aktualisieren
+
+on:
+  schedule:
+    # Läuft jeden Sonntag um 07:00 Uhr UTC (08:00 Uhr Winterzeit / 09:00 Uhr Sommerzeit)
+    - cron: '0 7 * * 0'
+  # Ermöglicht es dir, das Skript jederzeit manuell per Klick zu starten
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-youtube-link:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v4
+
+      - name: Nächsten geplanten Stream abrufen und index.html aktualisieren
+        env:
+          CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          # 1. Frisches Access-Token von Google holen
+          ACCESS_TOKEN=$(curl -s -X POST https://googleapis.com \
+            -d client_id="$CLIENT_ID" \
+            -d client_secret="$CLIENT_SECRET" \
+            -d refresh_token="$REFRESH_TOKEN" \
+            -d grant_type="refresh_token" | jq -r '.access_token')
+
+          # 2. Geplante Livestreams abrufen (inkl. nicht gelisteter)
+          RESPONSE=$(curl -s -H "Authorization: Bearer $ACCESS_TOKEN" \
+            "https://googleapis.com")
+
+          # 3. Den zeitlich nächsten Stream heraussuchen
+          VIDEO_ID=$(echo "$RESPONSE" | jq -r '[.items[] | select(.snippet.scheduledStartTime != null)] | sort_by(.snippet.scheduledStartTime) | .[0].id')
+
+          if [ -z "$VIDEO_ID" ] || [ "$VIDEO_ID" == "null" ]; then
+            echo "Kein geplanter Livestream gefunden. Bestehender Link bleibt erhalten."
+            exit 0
+          fi
+
+          YT_URL="https://youtu.be"
+          echo "Gefundener Livestream: $YT_URL"
+
+          # 4. Neue index.html schreiben
+          cat <<EOF > index.html
+          <!DOCTYPE html>
+          <html lang="de">
+          <head>
+            <meta charset="UTF-8">
+            <title>Gottesdienst Livestream</title>
+            <meta http-equiv="refresh" content="0; url=$YT_URL">
+            <script>
+              window.location.href = "$YT_URL";
+            </script>
+          </head>
+          <body>
+            <p>Du wirst zum Livestream weitergeleitet. Falls nichts passiert, <a href="$YT_URL">klicke bitte hier</a>.</p>
+          </body>
+          </html>
+          EOF
+
+      - name: Änderung speichern
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add index.html
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Update Livestream-Link" && git push)
