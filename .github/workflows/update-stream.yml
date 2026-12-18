@@ -1,13 +1,27 @@
-name: Gottesdienst-Streams automatisch anlegen & verlinken
+name: Gottesdienst & Sondertermine verwalten
 
 on:
   schedule:
-    # Läuft jeden Montag um 08:00 Uhr UTC (legt den Donnerstag-Stream an)
-    - cron: '0 8 * * 3'
-    # Läuft jeden Freitag um 08:00 Uhr UTC (legt den Sonntag-Stream an)
-    - cron: '0 8 * * 6'
-  # Ermöglicht jederzeit einen manuellen Start per Klick
+    # Läuft jeden Montag um 08:00 Uhr UTC (für Donnerstag 19:45)
+    - cron: '0 8 * * 1'
+    # Läuft jeden Freitag um 08:00 Uhr UTC (für Sonntag 09:15)
+    - cron: '0 8 * * 5'
+
+  # Eingabemaske für manuelle Sondertermine (Hochzeit, Trauerfeier, Heiligabend)
   workflow_dispatch:
+    inputs:
+      sonder_datum:
+        description: 'Sondertermin Datum (Format: TT.MM.JJJJ, z. B. 24.12.2026) - leer lassen für Standard'
+        required: false
+        type: string
+      sonder_uhrzeit:
+        description: 'Sondertermin Uhrzeit (Format: HH:MM, z. B. 16:00)'
+        required: false
+        type: string
+      sonder_titel:
+        description: 'Titel der Veranstaltung (z. B. Christvesper an Heiligabend)'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -27,11 +41,14 @@ jobs:
       - name: Abhängigkeiten installieren
         run: pip install requests pytz
 
-      - name: Nächsten Livestream in YouTube anlegen und index.html aktualisieren
+      - name: Livestream in YouTube anlegen und index.html aktualisieren
         env:
           CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          SONDER_DATUM: ${{ github.event.inputs.sonder_datum }}
+          SONDER_UHRZEIT: ${{ github.event.inputs.sonder_uhrzeit }}
+          SONDER_TITEL: ${{ github.event.inputs.sonder_titel }}
         run: |
           python3 - << 'EOF'
           import os
@@ -39,18 +56,49 @@ jobs:
           from datetime import datetime, timedelta
           import pytz
 
-          # --- EINSTELLUNGEN FÜR EURE GEMEINDE ---
-          # Format: Wochentag (0=Montag, 3=Donnerstag, 6=Sonntag): (Stunde, Minute, Titel-Vorlage)
+          # --- REGULÄRE TERMINE (Donnerstag & Sonntag) ---
           TERMINE = {
-              3: (19, 45, "Gottesdienst am {datum}"),
-              6: (9, 15, "Gottesdienst am {datum}")
+              3: (19, 45, "Veranstaltung am Donnerstag, {datum}"),
+              6: (9, 15, "Gottesdienst am Sonntag, {datum}")
           }
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
-          # ---------------------------------------
+          # ------------------------------------------------
 
           client_id = os.environ["CLIENT_ID"]
           client_secret = os.environ["CLIENT_SECRET"]
           refresh_token = os.environ["REFRESH_TOKEN"]
+          
+          sonder_datum = os.environ.get("SONDER_DATUM", "").strip()
+          sonder_uhrzeit = os.environ.get("SONDER_UHRZEIT", "").strip()
+          sonder_titel = os.environ.get("SONDER_TITEL", "").strip()
+
+          tz = pytz.timezone("Europe/Berlin")
+          now = datetime.now(tz)
+
+          # Prüfen, ob ein Sondertermin eingegeben wurde
+          if sonder_datum and sonder_uhrzeit:
+              tag, monat, jahr = map(int, sonder_datum.split("."))
+              stunde, minute = map(int, sonder_uhrzeit.split(":"))
+              start_time = tz.localize(datetime(jahr, monat, tag, stunde, minute, 0))
+              datum_str = sonder_datum
+              titel = sonder_titel if sonder_titel else f"Sondergottesdienst am {datum_str}"
+          else:
+              # Reguläre Berechnung (Donnerstag oder Sonntag)
+              kandidaten = []
+              for wochentag, (stunde, minute, titel_vorlage) in TERMINE.items():
+                  tage_bis = (wochentag - now.weekday()) % 7
+                  ziel_zeit = (now + timedelta(days=tage_bis)).replace(
+                      hour=stunde, minute=minute, second=0, microsecond=0
+                  )
+                  if ziel_zeit <= now:
+                      ziel_zeit += timedelta(days=7)
+                  kandidaten.append((ziel_zeit, titel_vorlage))
+
+              start_time, gewaehlte_vorlage = min(kandidaten, key=lambda x: x[0])
+              datum_str = start_time.strftime("%d.%m.%Y")
+              titel = gewaehlte_vorlage.format(datum=datum_str)
+
+          iso_start_time = start_time.isoformat()
 
           # 1. Frisches Access-Token holen
           token_res = requests.post("https://googleapis.com", data={
@@ -62,39 +110,17 @@ jobs:
           access_token = token_res["access_token"]
           headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
 
-          # 2. Den zeitlich nächsten Termin (Donnerstag 19:45 oder Sonntag 09:15) ermitteln
-          tz = pytz.timezone("Europe/Berlin")
-          now = datetime.now(tz)
-          
-          kandidaten = []
-          for wochentag, (stunde, minute, titel_vorlage) in TERMINE.items():
-              tage_bis = (wochentag - now.weekday()) % 7
-              ziel_zeit = (now + timedelta(days=tage_bis)).replace(
-                  hour=stunde, minute=minute, second=0, microsecond=0
-              )
-              # Falls der Termin heute schon vorbei ist, eine Woche dazurechnen
-              if ziel_zeit <= now:
-                  ziel_zeit += timedelta(days=7)
-              kandidaten.append((ziel_zeit, titel_vorlage))
-
-          # Den frühesten kommenden Termin auswählen
-          start_time, gewaehlte_vorlage = min(kandidaten, key=lambda x: x[0])
-          
-          datum_str = start_time.strftime("%d.%m.%Y")
-          iso_start_time = start_time.isoformat()
-          titel = gewaehlte_vorlage.format(datum=datum_str)
-
-          # 3. Feste Stream-ID (Stream-Schlüssel) abrufen
+          # 2. Feste Stream-ID abrufen
           streams_res = requests.get(
               "https://googleapis.com",
               headers=headers
           ).json()
           
           if not streams_res.get("items"):
-              raise Exception("Kein Stream-Schlüssel im YouTube Studio gefunden! Bitte einmalig anlegen.")
+              raise Exception("Kein Stream-Schlüssel im YouTube Studio gefunden!")
           stream_id = streams_res["items"][0]["id"]
 
-          # 4. Neuen nicht gelisteten Livestream (Broadcast) erstellen
+          # 3. Neuen nicht gelisteten Livestream erstellen
           broadcast_data = {
               "snippet": {
                   "title": titel,
@@ -121,7 +147,7 @@ jobs:
           
           video_id = broadcast_res["id"]
 
-          # 5. Neuen Stream mit eurem festen Stream-Schlüssel verknüpfen (Bind)
+          # 4. Mit festem Stream-Schlüssel verknüpfen
           requests.post(
               f"https://googleapis.com{video_id}&part=id,contentDetails&streamId={stream_id}",
               headers=headers
@@ -130,7 +156,7 @@ jobs:
           yt_url = f"https://youtu.be{video_id}"
           print(f"Erfolgreich angelegt: {titel} ({datum_str}) -> {yt_url}")
 
-          # 6. Neue index.html schreiben
+          # 5. Neue index.html schreiben
           html_content = f"""<!DOCTYPE html>
           <html lang="de">
           <head>
@@ -142,7 +168,7 @@ jobs:
             </script>
           </head>
           <body>
-            <p>Du wirst zum {titel} weitergeleitet. Falls nichts passiert, <a href="{yt_url}">klicke bitte hier</a>.</p>
+            <p>Du wirst zum Livestream ({titel}) weitergeleitet. Falls nichts passiert, <a href="{yt_url}">klicke bitte hier</a>.</p>
           </body>
           </html>
           """
