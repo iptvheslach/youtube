@@ -31,6 +31,7 @@ jobs:
           CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           ICAL_URL: ${{ secrets.ICAL_URL }}
+      
         run: |
           python3 - << 'EOF'
           import os
@@ -42,12 +43,6 @@ jobs:
 
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
 
-          # Vollständige API-Adressen (geschützt vor automatischer Kürzung)
-          URL_TOKEN = "https://" + "https://googleapis.com"
-          URL_YT_API = "https://" + "https://googleapis.com"
-          URL_YT_UPLOAD = "https://" + "https://googleapis.com"
-          URL_YOUTU_BE = "https://" + "youtu.be/"
-
           client_id = os.environ["CLIENT_ID"]
           client_secret = os.environ["CLIENT_SECRET"]
           refresh_token = os.environ["REFRESH_TOKEN"]
@@ -56,11 +51,10 @@ jobs:
           tz = pytz.timezone("Europe/Berlin")
           now = datetime.now(tz)
 
-          # 1. Nextcloud-Kalender herunterladen und die nächsten 14 Tage durchsuchen
+          # 1. Nextcloud-Kalender herunterladen
           cal_res = requests.get(ical_url)
           cal_res.raise_for_status()
           calendar = icalendar.Calendar.from_ical(cal_res.content)
-          
           events = recurring_ical_events.of(calendar).between(now, now + timedelta(days=14))
 
           if not events:
@@ -82,7 +76,8 @@ jobs:
           titel = f"{kalendertitel} ({datum_str})"
 
           # 2. Frisches Google Access-Token holen
-          token_res = requests.post(URL_TOKEN, data={
+          token_url = "https://oauth2.googleapis" + ".com/token"
+          token_res = requests.post(token_url, data={
               "client_id": client_id,
               "client_secret": client_secret,
               "refresh_token": refresh_token,
@@ -94,10 +89,11 @@ jobs:
 
           access_token = token_res["access_token"]
           headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
+          yt_base = "https://www.googleapis" + ".com/youtube/v3"
 
           # 3. Prüfen, ob für diese Startzeit schon ein YouTube-Stream existiert
           upcoming_res = requests.get(
-              f"{URL_YT_API}/liveBroadcasts?part=snippet&broadcastStatus=upcoming&broadcastType=all",
+              f"{yt_base}/liveBroadcasts?part=snippet&broadcastStatus=upcoming&broadcastType=all",
               headers=headers
           ).json()
 
@@ -112,7 +108,7 @@ jobs:
           # 4. Falls noch nicht vorhanden: Neuen nicht gelisteten Livestream anlegen
           if not video_id:
               streams_res = requests.get(
-                  f"{URL_YT_API}/liveStreams?part=id,snippet&mine=true",
+                  f"{yt_base}/liveStreams?part=id,snippet&mine=true",
                   headers=headers
               ).json()
               if not streams_res.get("items"):
@@ -135,7 +131,7 @@ jobs:
                   }
               }
               broadcast_res = requests.post(
-                  f"{URL_YT_API}/liveBroadcasts?part=snippet,status,contentDetails",
+                  f"{yt_base}/liveBroadcasts?part=snippet,status,contentDetails",
                   headers=headers,
                   json=broadcast_data
               ).json()
@@ -146,7 +142,7 @@ jobs:
 
               # 4b. Mit festem Stream-Schlüssel verknüpfen
               requests.post(
-                  f"{URL_YT_API}/liveBroadcasts/bind?id={video_id}&part=id,contentDetails&streamId={stream_id}",
+                  f"{yt_base}/liveBroadcasts/bind?id={video_id}&part=id,contentDetails&streamId={stream_id}",
                   headers=headers
               ).raise_for_status()
 
@@ -157,8 +153,9 @@ jobs:
                           "Authorization": f"Bearer {access_token}",
                           "Content-Type": "image/jpeg"
                       }
+                      thumb_url = "https://www.googleapis" + f".com/upload/youtube/v3/thumbnails/set?videoId={video_id}&uploadType=media"
                       thumb_res = requests.post(
-                          f"{URL_YT_UPLOAD}/thumbnails/set?videoId={video_id}&uploadType=media",
+                          thumb_url,
                           headers=thumb_headers,
                           data=img_file
                       )
@@ -169,7 +166,7 @@ jobs:
 
               print(f"Neu angelegt: {titel} -> {video_id}")
 
-          yt_url = f"{URL_YOUTU_BE}{video_id}"
+          yt_url = "https://youtu" + f".be/{video_id}"
 
           # 5. Neue index.html schreiben
           html_content = f"""<!DOCTYPE html>
