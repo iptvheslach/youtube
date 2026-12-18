@@ -1,10 +1,10 @@
-name: Livestream aus Kalender anlegen & verlinken
+name: Livestream aus Nextcloud-Kalender anlegen & verlinken
 
 on:
   schedule:
     # Läuft täglich um 05:00 Uhr UTC (06:00 Uhr Winterzeit / 07:00 Uhr Sommerzeit)
     - cron: '0 5 * * *'
-  # Ermöglicht jederzeit einen manuellen Start
+  # Ermöglicht jederzeit einen manuellen Testlauf per Klick
   workflow_dispatch:
 
 permissions:
@@ -50,12 +50,12 @@ jobs:
           tz = pytz.timezone("Europe/Berlin")
           now = datetime.now(tz)
 
-          # 1. Kalender herunterladen und die nächsten 14 Tage nach Terminen durchsuchen
+          # 1. Nextcloud-Kalender herunterladen und die nächsten 14 Tage durchsuchen
           cal_res = requests.get(ical_url)
           cal_res.raise_for_status()
           calendar = icalendar.Calendar.from_ical(cal_res.content)
           
-          # Löst auch wiederkehrende Serientermine (z. B. jeden Sonntag/Donnerstag) sauber auf
+          # Löst auch wiederkehrende Serientermine (z. B. Sonntag/Donnerstag) auf
           events = recurring_ical_events.of(calendar).between(now, now + timedelta(days=14))
 
           if not events:
@@ -87,7 +87,7 @@ jobs:
           access_token = token_res["access_token"]
           headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
 
-          # 3. Prüfen, ob genau für diese Startzeit schon ein YouTube-Stream existiert (verhindert Duplikate!)
+          # 3. Prüfen, ob für diese Startzeit schon ein YouTube-Stream existiert (verhindert Duplikate)
           upcoming_res = requests.get(
               "https://googleapis.com",
               headers=headers
@@ -169,4 +169,4 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add index.html
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Kalender-Sync: Livestream aktualisiert" && git push)
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Nextcloud-Sync: Livestream aktualisiert" && git push)
