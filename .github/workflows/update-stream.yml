@@ -1,11 +1,12 @@
-name: Gottesdienst-Stream automatisch anlegen & verlinken
+name: Gottesdienst-Streams automatisch anlegen & verlinken
 
 on:
   schedule:
-    # Läuft jeden Montag um 08:00 Uhr UTC (09:00 Uhr Winterzeit / 10:00 Uhr Sommerzeit)
-    # So ist der Link die ganze Woche über schon bereit
-    - cron: '0 8 * * 1'
-  # Ermöglicht es dir, jederzeit sofort einen Testlauf per Klick zu starten
+    # Läuft jeden Montag um 08:00 Uhr UTC (legt den Donnerstag-Stream an)
+    - cron: '0 8 * * 3'
+    # Läuft jeden Freitag um 08:00 Uhr UTC (legt den Sonntag-Stream an)
+    - cron: '0 8 * * 6'
+  # Ermöglicht jederzeit einen manuellen Start per Klick
   workflow_dispatch:
 
 permissions:
@@ -26,7 +27,7 @@ jobs:
       - name: Abhängigkeiten installieren
         run: pip install requests pytz
 
-      - name: Livestream in YouTube anlegen und index.html aktualisieren
+      - name: Nächsten Livestream in YouTube anlegen und index.html aktualisieren
         env:
           CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
@@ -39,9 +40,11 @@ jobs:
           import pytz
 
           # --- EINSTELLUNGEN FÜR EURE GEMEINDE ---
-          GOTTESDIENST_STUNDE = 9   # Beginn: 9 Uhr
-          GOTTESDIENST_MINUTE = 15    # Beginn: 15 Minuten
-          TITEL_VORLAGE = "Gottesdienst am {datum}"
+          # Format: Wochentag (0=Montag, 3=Donnerstag, 6=Sonntag): (Stunde, Minute, Titel-Vorlage)
+          TERMINE = {
+              3: (19, 45, "Gottesdienst am {datum}"),
+              6: (9, 15, "Gottesdienst am {datum}")
+          }
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
           # ---------------------------------------
 
@@ -59,18 +62,27 @@ jobs:
           access_token = token_res["access_token"]
           headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
 
-          # 2. Datum des nächsten Sonntags berechnen (deutsche Zeitzone)
+          # 2. Den zeitlich nächsten Termin (Donnerstag 19:45 oder Sonntag 09:15) ermitteln
           tz = pytz.timezone("Europe/Berlin")
           now = datetime.now(tz)
-          days_until_sunday = (6 - now.weekday()) % 7
-          if days_until_sunday == 0 and now.hour >= GOTTESDIENST_STUNDE:
-              days_until_sunday = 7
-          next_sunday = now + timedelta(days=days_until_sunday)
-          start_time = next_sunday.replace(hour=GOTTESDIENST_STUNDE, minute=GOTTESDIENST_MINUTE, second=0, microsecond=0)
+          
+          kandidaten = []
+          for wochentag, (stunde, minute, titel_vorlage) in TERMINE.items():
+              tage_bis = (wochentag - now.weekday()) % 7
+              ziel_zeit = (now + timedelta(days=tage_bis)).replace(
+                  hour=stunde, minute=minute, second=0, microsecond=0
+              )
+              # Falls der Termin heute schon vorbei ist, eine Woche dazurechnen
+              if ziel_zeit <= now:
+                  ziel_zeit += timedelta(days=7)
+              kandidaten.append((ziel_zeit, titel_vorlage))
+
+          # Den frühesten kommenden Termin auswählen
+          start_time, gewaehlte_vorlage = min(kandidaten, key=lambda x: x[0])
           
           datum_str = start_time.strftime("%d.%m.%Y")
           iso_start_time = start_time.isoformat()
-          titel = TITEL_VORLAGE.format(datum=datum_str)
+          titel = gewaehlte_vorlage.format(datum=datum_str)
 
           # 3. Feste Stream-ID (Stream-Schlüssel) abrufen
           streams_res = requests.get(
@@ -116,7 +128,7 @@ jobs:
           ).raise_for_status()
 
           yt_url = f"https://youtu.be{video_id}"
-          print(f"Erfolgreich angelegt: {titel} -> {yt_url}")
+          print(f"Erfolgreich angelegt: {titel} ({datum_str}) -> {yt_url}")
 
           # 6. Neue index.html schreiben
           html_content = f"""<!DOCTYPE html>
@@ -143,4 +155,4 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add index.html
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Neuer Gottesdienst-Livestream angelegt" && git push)
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Neuer Livestream angelegt" && git push)
