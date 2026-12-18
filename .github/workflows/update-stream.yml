@@ -1,71 +1,146 @@
-name: YouTube Livestream aktualisieren
+name: Gottesdienst-Stream automatisch anlegen & verlinken
 
 on:
   schedule:
-    # Läuft jeden Sonntag um 07:00 Uhr UTC (08:00 Uhr Winterzeit / 09:00 Uhr Sommerzeit)
-    - cron: '0 7 * * 0'
-  # Ermöglicht es dir, das Skript jederzeit manuell per Klick zu starten
+    # Läuft jeden Montag um 08:00 Uhr UTC (09:00 Uhr Winterzeit / 10:00 Uhr Sommerzeit)
+    # So ist der Link die ganze Woche über schon bereit
+    - cron: '0 8 * * 1'
+  # Ermöglicht es dir, jederzeit sofort einen Testlauf per Klick zu starten
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  update-youtube-link:
+  create-and-update-stream:
     runs-on: ubuntu-latest
     steps:
       - name: Repository laden
         uses: actions/checkout@v4
 
-      - name: Nächsten geplanten Stream abrufen und index.html aktualisieren
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Abhängigkeiten installieren
+        run: pip install requests pytz
+
+      - name: Livestream in YouTube anlegen und index.html aktualisieren
         env:
           CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         run: |
-          # 1. Frisches Access-Token von Google holen
-          ACCESS_TOKEN=$(curl -s -X POST https://googleapis.com \
-            -d client_id="$CLIENT_ID" \
-            -d client_secret="$CLIENT_SECRET" \
-            -d refresh_token="$REFRESH_TOKEN" \
-            -d grant_type="refresh_token" | jq -r '.access_token')
+          python3 - << 'EOF'
+          import os
+          import requests
+          from datetime import datetime, timedelta
+          import pytz
 
-          # 2. Geplante Livestreams abrufen (inkl. nicht gelisteter)
-          RESPONSE=$(curl -s -H "Authorization: Bearer $ACCESS_TOKEN" \
-            "https://googleapis.com")
+          # --- EINSTELLUNGEN FÜR EURE GEMEINDE ---
+          GOTTESDIENST_STUNDE = 9   # Beginn: 9 Uhr
+          GOTTESDIENST_MINUTE = 15    # Beginn: 15 Minuten
+          TITEL_VORLAGE = "Gottesdienst am {datum}"
+          BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
+          # ---------------------------------------
 
-          # 3. Den zeitlich nächsten Stream heraussuchen
-          VIDEO_ID=$(echo "$RESPONSE" | jq -r '[.items[] | select(.snippet.scheduledStartTime != null)] | sort_by(.snippet.scheduledStartTime) | .[0].id')
+          client_id = os.environ["CLIENT_ID"]
+          client_secret = os.environ["CLIENT_SECRET"]
+          refresh_token = os.environ["REFRESH_TOKEN"]
 
-          if [ -z "$VIDEO_ID" ] || [ "$VIDEO_ID" == "null" ]; then
-            echo "Kein geplanter Livestream gefunden. Bestehender Link bleibt erhalten."
-            exit 0
-          fi
+          # 1. Frisches Access-Token holen
+          token_res = requests.post("https://googleapis.com", data={
+              "client_id": client_id,
+              "client_secret": client_secret,
+              "refresh_token": refresh_token,
+              "grant_type": "refresh_token"
+          }).json()
+          access_token = token_res["access_token"]
+          headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
 
-          YT_URL="https://youtu.be"
-          echo "Gefundener Livestream: $YT_URL"
+          # 2. Datum des nächsten Sonntags berechnen (deutsche Zeitzone)
+          tz = pytz.timezone("Europe/Berlin")
+          now = datetime.now(tz)
+          days_until_sunday = (6 - now.weekday()) % 7
+          if days_until_sunday == 0 and now.hour >= GOTTESDIENST_STUNDE:
+              days_until_sunday = 7
+          next_sunday = now + timedelta(days=days_until_sunday)
+          start_time = next_sunday.replace(hour=GOTTESDIENST_STUNDE, minute=GOTTESDIENST_MINUTE, second=0, microsecond=0)
+          
+          datum_str = start_time.strftime("%d.%m.%Y")
+          iso_start_time = start_time.isoformat()
+          titel = TITEL_VORLAGE.format(datum=datum_str)
 
-          # 4. Neue index.html schreiben
-          cat <<EOF > index.html
-          <!DOCTYPE html>
+          # 3. Feste Stream-ID (Stream-Schlüssel) abrufen
+          streams_res = requests.get(
+              "https://googleapis.com",
+              headers=headers
+          ).json()
+          
+          if not streams_res.get("items"):
+              raise Exception("Kein Stream-Schlüssel im YouTube Studio gefunden! Bitte einmalig anlegen.")
+          stream_id = streams_res["items"][0]["id"]
+
+          # 4. Neuen nicht gelisteten Livestream (Broadcast) erstellen
+          broadcast_data = {
+              "snippet": {
+                  "title": titel,
+                  "description": BESCHREIBUNG,
+                  "scheduledStartTime": iso_start_time
+              },
+              "status": {
+                  "privacyStatus": "unlisted",
+                  "selfDeclaredMadeForKids": False
+              },
+              "contentDetails": {
+                  "enableAutoStart": True,
+                  "enableAutoStop": True
+              }
+          }
+          broadcast_res = requests.post(
+              "https://googleapis.com",
+              headers=headers,
+              json=broadcast_data
+          ).json()
+
+          if "id" not in broadcast_res:
+              raise Exception(f"Fehler beim Erstellen des Streams: {broadcast_res}")
+          
+          video_id = broadcast_res["id"]
+
+          # 5. Neuen Stream mit eurem festen Stream-Schlüssel verknüpfen (Bind)
+          requests.post(
+              f"https://googleapis.com{video_id}&part=id,contentDetails&streamId={stream_id}",
+              headers=headers
+          ).raise_for_status()
+
+          yt_url = f"https://youtu.be{video_id}"
+          print(f"Erfolgreich angelegt: {titel} -> {yt_url}")
+
+          # 6. Neue index.html schreiben
+          html_content = f"""<!DOCTYPE html>
           <html lang="de">
           <head>
             <meta charset="UTF-8">
-            <title>Gottesdienst Livestream</title>
-            <meta http-equiv="refresh" content="0; url=$YT_URL">
+            <title>{titel}</title>
+            <meta http-equiv="refresh" content="0; url={yt_url}">
             <script>
-              window.location.href = "$YT_URL";
+              window.location.href = "{yt_url}";
             </script>
           </head>
           <body>
-            <p>Du wirst zum Livestream weitergeleitet. Falls nichts passiert, <a href="$YT_URL">klicke bitte hier</a>.</p>
+            <p>Du wirst zum {titel} weitergeleitet. Falls nichts passiert, <a href="{yt_url}">klicke bitte hier</a>.</p>
           </body>
           </html>
+          """
+          with open("index.html", "w", encoding="utf-8") as f:
+              f.write(html_content)
           EOF
 
-      - name: Änderung speichern
+      - name: Änderung auf GitHub speichern
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add index.html
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update Livestream-Link" && git push)
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Neuer Gottesdienst-Livestream angelegt" && git push)
