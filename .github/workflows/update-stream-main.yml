@@ -123,7 +123,8 @@ jobs:
                   video_update = {
                       "id": video_id,
                       "snippet": {"title": titel, "description": BESCHREIBUNG, "categoryId": KATEGORIE_ID, "defaultLanguage": "de", "defaultAudioLanguage": "de"},
-                      "status": {"privacyStatus": ziel_status, "embeddable": EINBETTEN_ERLAUBEN, "publicStatsViewable": STATISTIK_SICHTBAR, "license": "youtube", "selfDeclaredMadeForKids": False}
+                      "status": {"privacyStatus": ziel_status, "embeddable": EINBETTEN_ERLAUBEN, "publicStatsViewable": STATISTIK_SICHTBAR, "license": "youtube", "selfDeclaredMadeForKids": False, "selfDeclaredMadeForKids": False,
+                          "containsSyntheticMedia": False}
                   }
                   requests.put(f"{yt_base}/videos?part=snippet,status", headers=headers, json=video_update).raise_for_status()
 
