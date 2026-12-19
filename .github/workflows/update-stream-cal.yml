@@ -31,7 +31,6 @@ jobs:
           CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           ICAL_URL: ${{ secrets.ICAL_URL }}
-      
         run: |
           python3 - << 'EOF'
           import os
@@ -41,7 +40,17 @@ jobs:
           import icalendar
           import recurring_ical_events
 
+          # --- EINSTELLUNGEN FÜR EURE GEMEINDE ---
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
+          
+          # Livestream- & Datenschutz-Parameter (True = Ja, False = Nein)
+          EINBETTEN_ERLAUBEN = False       # False = Einbetten auf fremden Seiten verbieten
+          ZURUECKSPULEN_ERLAUBEN = True    # False = Zuschauer können nicht zurückspulen (DVR)
+          STATISTIK_SICHTBAR = False       # False = Aufrufe & "Mag ich"-Zahlen verstecken
+          STREAM_AUFZEICHNEN = True        # True = Stream bleibt danach als Video gespeichert
+          LATENZ = "normal"                # "normal" (beste Qualität) oder "low" (weniger Verzögerung)
+          KATEGORIE_ID = "29"              # "29" = Gemeinnützigkeit & Aktivismus, "22" = Menschen & Blogs
+          # ---------------------------------------
 
           client_id = os.environ["CLIENT_ID"]
           client_secret = os.environ["CLIENT_SECRET"]
@@ -51,7 +60,7 @@ jobs:
           tz = pytz.timezone("Europe/Berlin")
           now = datetime.now(tz)
 
-          # 1. Nextcloud-Kalender herunterladen
+          # 1. Nextcloud-Kalender herunterladen und die nächsten 14 Tage durchsuchen
           cal_res = requests.get(ical_url)
           cal_res.raise_for_status()
           calendar = icalendar.Calendar.from_ical(cal_res.content)
@@ -115,6 +124,7 @@ jobs:
                   raise Exception("Kein Stream-Schlüssel im YouTube Studio gefunden!")
               stream_id = streams_res["items"][0]["id"]
 
+              # 4a. Livestream-Event erstellen
               broadcast_data = {
                   "snippet": {
                       "title": titel,
@@ -127,7 +137,11 @@ jobs:
                   },
                   "contentDetails": {
                       "enableAutoStart": True,
-                      "enableAutoStop": True
+                      "enableAutoStop": True,
+                      "latencyPreference": LATENZ,
+                      "enableDvr": ZURUECKSPULEN_ERLAUBEN,
+                      "recordFromStart": STREAM_AUFZEICHNEN,
+                      "enableEmbed": EINBETTEN_ERLAUBEN
                   }
               }
               broadcast_res = requests.post(
@@ -146,7 +160,31 @@ jobs:
                   headers=headers
               ).raise_for_status()
 
-              # 4c. Thumbnail hochladen (falls thumbnail.jpg im Repository liegt)
+              # 4c. Erweiterte Video-Einstellungen setzen (Einbetten, Sprache, Kategorie, Statistiken)
+              video_update_data = {
+                  "id": video_id,
+                  "snippet": {
+                      "title": titel,
+                      "description": BESCHREIBUNG,
+                      "categoryId": KATEGORIE_ID,
+                      "defaultLanguage": "de",
+                      "defaultAudioLanguage": "de"
+                  },
+                  "status": {
+                      "privacyStatus": "unlisted",
+                      "embeddable": EINBETTEN_ERLAUBEN,
+                      "publicStatsViewable": STATISTIK_SICHTBAR,
+                      "license": "youtube",
+                      "selfDeclaredMadeForKids": False
+                  }
+              }
+              requests.put(
+                  f"{yt_base}/videos?part=snippet,status",
+                  headers=headers,
+                  json=video_update_data
+              ).raise_for_status()
+
+              # 4d. Thumbnail hochladen (falls thumbnail.jpg im Repository liegt)
               if os.path.exists("thumbnail.jpg"):
                   with open("thumbnail.jpg", "rb") as img_file:
                       thumb_headers = {
