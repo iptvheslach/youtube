@@ -46,7 +46,7 @@ jobs:
           UNTERTITEL_ERLAUBEN = False
           LATENZ = "normal"
           KATEGORIE_ID = "29"
-          TAGS = ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach", Live", "IPTV",]
+          TAGS = ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach", "Live", "IPTV"]
           # ---------------------------------------
 
           tz = pytz.timezone("Europe/Berlin")
