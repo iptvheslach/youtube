@@ -34,15 +34,20 @@ jobs:
           import os, requests, pytz, icalendar, recurring_ical_events
           from datetime import datetime, timedelta
 
+          # --- EINSTELLUNGEN FÜR EURE GEMEINDE ---
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
           STUNDEN_VORHER_OEFFENTLICH = 24
           MAX_TAGE_OEFFENTLICH_DANACH = 2
+
           EINBETTEN_ERLAUBEN = False
           ZURUECKSPULEN_ERLAUBEN = True
           STATISTIK_SICHTBAR = False
           STREAM_AUFZEICHNEN = True
+          UNTERTITEL_ERLAUBEN = False
           LATENZ = "normal"
           KATEGORIE_ID = "29"
+          TAGS = ["Gottesdienst", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach", "IPTV", "Live", "Livestream", "Kirche"]
+          # ---------------------------------------
 
           tz = pytz.timezone("Europe/Berlin")
           now = datetime.now(tz)
@@ -102,8 +107,9 @@ jobs:
                       "snippet": {"title": titel, "description": BESCHREIBUNG, "scheduledStartTime": start_time.isoformat()},
                       "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": False},
                       "contentDetails": {
-                          "enableAutoStart": True, "enableAutoStop": False, "latencyPreference": LATENZ,
-                          "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN, "enableEmbed": EINBETTEN_ERLAUBEN
+                          "enableAutoStart": True, "enableAutoStop": True, "latencyPreference": LATENZ,
+                          "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN,
+                          "enableEmbed": EINBETTEN_ERLAUBEN, "enableClosedCaptions": UNTERTITEL_ERLAUBEN
                       }
                   }
                   broadcast_res = requests.post(f"{yt_base}/liveBroadcasts?part=snippet,status,contentDetails", headers=headers, json=broadcast_data).json()
@@ -122,11 +128,19 @@ jobs:
               if aktueller_status != ziel_status:
                   video_update = {
                       "id": video_id,
-                      "snippet": {"title": titel, "description": BESCHREIBUNG, "categoryId": KATEGORIE_ID, "defaultLanguage": "de", "defaultAudioLanguage": "de"},
-                      "status": {"privacyStatus": ziel_status, "embeddable": EINBETTEN_ERLAUBEN, "publicStatsViewable": STATISTIK_SICHTBAR, "license": "youtube", "selfDeclaredMadeForKids": False, "selfDeclaredMadeForKids": False,
-                          "containsSyntheticMedia": False}
+                      "snippet": {
+                          "title": titel, "description": BESCHREIBUNG, "tags": TAGS,
+                          "categoryId": KATEGORIE_ID, "defaultLanguage": "de", "defaultAudioLanguage": "de"
+                      },
+                      "status": {
+                          "privacyStatus": ziel_status, "embeddable": EINBETTEN_ERLAUBEN,
+                          "publicStatsViewable": STATISTIK_SICHTBAR, "license": "youtube",
+                          "selfDeclaredMadeForKids": False, "containsSyntheticMedia": False
+                      },
+                      "recordingDetails": {"recordingDate": start_time.isoformat()},
+                      "paidProductPlacementDetails": {"hasPaidProductPlacement": False}
                   }
-                  requests.put(f"{yt_base}/videos?part=snippet,status", headers=headers, json=video_update).raise_for_status()
+                  requests.put(f"{yt_base}/videos?part=snippet,status,recordingDetails,paidProductPlacementDetails", headers=headers, json=video_update).raise_for_status()
 
           completed_res = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=completed&broadcastType=all", headers=headers).json()
           for item in completed_res.get("items", []):
