@@ -46,7 +46,7 @@ jobs:
           UNTERTITEL_ERLAUBEN = False
           LATENZ = "normal"
           KATEGORIE_ID = "29"
-          TAGS = ["Gottesdienst", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach", "IPTV", "Live", "Livestream", "Kirche"]
+          TAGS = ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach", Live", "IPTV"]
           # ---------------------------------------
 
           tz = pytz.timezone("Europe/Berlin")
@@ -84,17 +84,26 @@ jobs:
           if events:
               next_event = min(events, key=get_start)
               start_time = get_start(next_event)
+              start_time_utc = start_time.astimezone(pytz.utc)
               datum_str = start_time.strftime("%d.%m.%Y")
               titel = f"{next_event.get('SUMMARY', 'Gottesdienst')} ({datum_str})"
               neuer_stream_wird_oeffentlich = ((start_time - now).total_seconds() / 3600 <= STUNDEN_VORHER_OEFFENTLICH)
               ziel_status = "public" if neuer_stream_wird_oeffentlich else "unlisted"
 
-              upcoming_res = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=upcoming&broadcastType=all", headers=headers).json()
+              upcoming_res = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=upcoming&broadcastType=all&maxResults=50", headers=headers).json()
               aktueller_status = None
               for item in upcoming_res.get("items", []):
-                  if item["snippet"].get("scheduledStartTime", "").startswith(start_time.strftime("%Y-%m-%dT%H:%M")):
+                  yt_titel = item["snippet"].get("title", "")
+                  yt_start_str = item["snippet"].get("scheduledStartTime", "")
+                  gleiche_zeit = False
+                  if yt_start_str:
+                      yt_start = datetime.fromisoformat(yt_start_str.replace("Z", "+00:00"))
+                      gleiche_zeit = abs((yt_start - start_time_utc).total_seconds()) < 120
+
+                  if yt_titel == titel or gleiche_zeit:
                       video_id = item["id"]
                       aktueller_status = item["status"].get("privacyStatus")
+                      print(f"Bereits vorhanden: {yt_titel} ({video_id}) -> wird nicht erneut angelegt.")
                       break
 
               if not video_id:
@@ -142,7 +151,7 @@ jobs:
                   }
                   requests.put(f"{yt_base}/videos?part=snippet,status,recordingDetails,paidProductPlacementDetails", headers=headers, json=video_update).raise_for_status()
 
-          completed_res = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=completed&broadcastType=all", headers=headers).json()
+          completed_res = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=completed&broadcastType=all&maxResults=50", headers=headers).json()
           for item in completed_res.get("items", []):
               alt_id = item["id"]
               alt_start_str = item["snippet"].get("actualStartTime") or item["snippet"].get("scheduledStartTime")
