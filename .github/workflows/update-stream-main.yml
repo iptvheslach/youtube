@@ -1,0 +1,40 @@
+name: Livestream & Sichtbarkeit aus Nextcloud-Kalender steuern
+
+on:
+  schedule:
+    # Läuft alle 6 Stunden (00:00, 06:00, 12:00, 18:00 Uhr UTC)
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  calendar-to-youtube:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v5
+
+      - name: Python einrichten
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Abhängigkeiten installieren
+        run: pip install requests pytz icalendar recurring-ical-events
+
+      - name: Skript ausführen
+        env:
+          CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          ICAL_URL: ${{ secrets.ICAL_URL }}
+        run: python3 sync_stream.py
+
+      - name: Änderung auf GitHub speichern
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add index.html
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Nextcloud-Sync: Livestream & Sichtbarkeit aktualisiert" && git push)
