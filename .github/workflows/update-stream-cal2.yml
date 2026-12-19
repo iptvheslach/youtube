@@ -233,26 +233,27 @@ headers=headers,
 json={"id": alt_id, "snippet": v_item["snippet"], "status": v_item["status"]}
 ).raise_for_status()
 print(f"Alter Gottesdienst '{alt_titel}' wurde auf 'unlisted' gesetzt.")
-
-# 4. index.html aktualisieren
+# 4. index.html aktualisieren (ohne direkte HTML-Tags im Skripttext)
 if video_id and (neuer_stream_wird_oeffentlich or not os.path.exists("index.html")):
 yt_url = "https://youtu" + f".be/{video_id}"
-html_lines = [
-'',
-'',
-'',
-'  ',
-f'  {titel}',
-f'  ',
-f'  window.location.href = "{yt_url}";',
-'',
-'',
-f'  Du wirst zum Livestream ({titel}) weitergeleitet. Falls nichts passiert, klicke bitte hier.',
-'',
-''
-]
+L, R = chr(60), chr(62)
+html_content = (
+f"{L}!DOCTYPE html{R}\n"
+f"{L}html lang="de"{R}\n"
+f"{L}head{R}\n"
+f"  {L}meta charset="UTF-8"{R}\n"
+f"  {L}title{R}{titel}{L}/title{R}\n"
+f"  {L}meta http-equiv="refresh" content="0; url={yt_url}"{R}\n"
+f"  {L}script{R}window.location.href = "{yt_url}";{L}/script{R}\n"
+f"{L}/head{R}\n"
+f"{L}body{R}\n"
+f"  {L}p{R}Du wirst zum Livestream ({titel}) weitergeleitet. "
+f"Falls nichts passiert, {L}a href="{yt_url}"{R}klicke bitte hier{L}/a{R}.{L}/p{R}\n"
+f"{L}/body{R}\n"
+f"{L}/html{R}\n"
+)
 with open("index.html", "w", encoding="utf-8") as f:
-f.write("\n".join(html_lines))
+f.write(html_content)
 print(f"index.html zeigt jetzt auf: {titel} ({yt_url})")
 else:
 print("index.html bleibt vorerst auf dem bisherigen Link, bis der nächste Stream öffentlich wird.")
