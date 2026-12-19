@@ -107,7 +107,7 @@ jobs:
                       "snippet": {"title": titel, "description": BESCHREIBUNG, "scheduledStartTime": start_time.isoformat()},
                       "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": False},
                       "contentDetails": {
-                          "enableAutoStart": True, "enableAutoStop": True, "latencyPreference": LATENZ,
+                          "enableAutoStart": True, "enableAutoStop": False, "latencyPreference": LATENZ,
                           "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN,
                           "enableEmbed": EINBETTEN_ERLAUBEN, "enableClosedCaptions": UNTERTITEL_ERLAUBEN
                       }
