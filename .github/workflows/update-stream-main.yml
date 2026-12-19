@@ -40,13 +40,13 @@ jobs:
           MAX_TAGE_OEFFENTLICH_DANACH = 2
 
           EINBETTEN_ERLAUBEN = False
-          ZURUECKSPULEN_ERLAUBEN = False
+          ZURUECKSPULEN_ERLAUBEN = True
           STATISTIK_SICHTBAR = False
           STREAM_AUFZEICHNEN = True
           UNTERTITEL_ERLAUBEN = False
           LATENZ = "normal"
           KATEGORIE_ID = "29"
-          TAGS = ["Gottesdienst", "Livestream", "Kirche"]
+          TAGS = ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach", "Live", "IPTV"]
           # ---------------------------------------
 
           tz = pytz.timezone("Europe/Berlin")
@@ -116,7 +116,7 @@ jobs:
                       "snippet": {"title": titel, "description": BESCHREIBUNG, "scheduledStartTime": start_time.isoformat()},
                       "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": False},
                       "contentDetails": {
-                          "enableAutoStart": True, "enableAutoStop": True, "latencyPreference": LATENZ,
+                          "enableAutoStart": True, "enableAutoStop": False, "latencyPreference": LATENZ,
                           "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN,
                           "enableEmbed": EINBETTEN_ERLAUBEN, "enableClosedCaptions": UNTERTITEL_ERLAUBEN
                       }
