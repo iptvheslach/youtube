@@ -40,13 +40,13 @@ jobs:
           MAX_TAGE_OEFFENTLICH_DANACH = 2
 
           EINBETTEN_ERLAUBEN = False
-          ZURUECKSPULEN_ERLAUBEN = True
+          ZURUECKSPULEN_ERLAUBEN = False
           STATISTIK_SICHTBAR = False
           STREAM_AUFZEICHNEN = True
           UNTERTITEL_ERLAUBEN = False
           LATENZ = "normal"
           KATEGORIE_ID = "29"
-          TAGS = ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach", "Live", "IPTV"]
+          TAGS = ["Gottesdienst", "Livestream", "Kirche"]
           # ---------------------------------------
 
           tz = pytz.timezone("Europe/Berlin")
@@ -116,7 +116,7 @@ jobs:
                       "snippet": {"title": titel, "description": BESCHREIBUNG, "scheduledStartTime": start_time.isoformat()},
                       "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": False},
                       "contentDetails": {
-                          "enableAutoStart": True, "enableAutoStop": False, "latencyPreference": LATENZ,
+                          "enableAutoStart": True, "enableAutoStop": True, "latencyPreference": LATENZ,
                           "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN,
                           "enableEmbed": EINBETTEN_ERLAUBEN, "enableClosedCaptions": UNTERTITEL_ERLAUBEN
                       }
@@ -130,7 +130,7 @@ jobs:
 
                   if os.path.exists("thumbnail.jpg"):
                       with open("thumbnail.jpg", "rb") as img:
-                          thumb_url = "https://www.googleapis" + f".com/upload/youtube/v3/thumbnails/set?videoId={video_id}&uploadType=media"
+                          thumb_url = "https://www.googleapis" + ".com/upload/youtube/v3/thumbnails/set?videoId=" + str(video_id) + "&uploadType=media"
                           requests.post(thumb_url, headers={"Authorization": f"Bearer {access_token}", "Content-Type": "image/jpeg"}, data=img)
                   aktueller_status = None
 
@@ -164,8 +164,8 @@ jobs:
                           v_item["status"]["privacyStatus"] = "unlisted"
                           requests.put(f"{yt_base}/videos?part=snippet,status", headers=headers, json={"id": alt_id, "snippet": v_item["snippet"], "status": v_item["status"]}).raise_for_status()
 
-          if video_id and (neuer_stream_wird_oeffentlich or not os.path.exists("index.html")):
-              yt_url = "https://youtu" + f".be/{video_id}"
+          if video_id:
+              yt_url = "https://youtu" + ".be/" + str(video_id)
               L, R = chr(60), chr(62)
               html = (
                   f"{L}!DOCTYPE html{R}\n{L}html lang=\"de\"{R}\n{L}head{R}\n  {L}meta charset=\"UTF-8\"{R}\n"
@@ -176,6 +176,7 @@ jobs:
               )
               with open("index.html", "w", encoding="utf-8") as f:
                   f.write(html)
+              print(f"index.html erfolgreich aktualisiert auf: {yt_url}")
           EOF
 
       - name: Änderung auf GitHub speichern
