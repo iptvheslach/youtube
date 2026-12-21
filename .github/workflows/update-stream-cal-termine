@@ -1,0 +1,195 @@
+name: Livestream & Sichtbarkeit aus Nextcloud-Kalender steuern
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  calendar-to-youtube:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository laden
+        uses: actions/checkout@v5
+
+      - name: Python einrichten
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Abhängigkeiten installieren
+        run: pip install requests pytz icalendar recurring-ical-events
+
+      - name: Kalender prüfen, Streams verwalten und index.html aktualisieren
+        env:
+          CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          ICAL_URL: ${{ secrets.ICAL_URL }}
+        run: |
+          python3 - << 'EOF'
+          import os, requests, pytz, icalendar, recurring_ical_events
+          from datetime import datetime, timedelta
+
+          # --- EINSTELLUNGEN FÜR EURE GEMEINDE ---
+          # Nur Termine, deren Titel mindestens eines dieser Wörter enthält, werden gestreamt (Groß-/Kleinschreibung egal):
+          FILTER_BEGRIFFE = ["gottesdienst", "andacht", "trauung", "trauerfeier", "hochzeit"]
+          BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
+          STUNDEN_VORHER_OEFFENTLICH = 24
+          MAX_TAGE_OEFFENTLICH_DANACH = 2
+
+          EINBETTEN_ERLAUBEN = False
+          ZURUECKSPULEN_ERLAUBEN = True
+          STATISTIK_SICHTBAR = False
+          STREAM_AUFZEICHNEN = True
+          UNTERTITEL_ERLAUBEN = False
+          LATENZ = "normal"
+          KATEGORIE_ID = "29"
+          TAGS = ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach", "Live", "IPTV"]
+          # ---------------------------------------
+
+          tz = pytz.timezone("Europe/Berlin")
+          now = datetime.now(tz)
+
+          token_url = "https://oauth2.googleapis" + ".com/token"
+          token_res = requests.post(token_url, data={
+              "client_id": os.environ["CLIENT_ID"],
+              "client_secret": os.environ["CLIENT_SECRET"],
+              "refresh_token": os.environ["REFRESH_TOKEN"],
+              "grant_type": "refresh_token"
+          }).json()
+          if "access_token" not in token_res:
+              raise Exception(f"Token-Fehler: {token_res}")
+
+          access_token = token_res["access_token"]
+          headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
+          yt_base = "https://www.googleapis" + ".com/youtube/v3"
+
+          cal_res = requests.get(os.environ["ICAL_URL"])
+          cal_res.raise_for_status()
+          calendar = icalendar.Calendar.from_ical(cal_res.content)
+          alle_events = recurring_ical_events.of(calendar).between(now, now + timedelta(days=14))
+          
+          # Nur Termine behalten, die eines der Stichwörter im Titel haben
+          events = [
+              ev for ev in alle_events
+              if any(wort.lower() in str(ev.get("SUMMARY", "")).lower() for wort in FILTER_BEGRIFFE)
+          ]
+          
+          def get_start(ev):
+              dt = ev.get("DTSTART").dt
+              if not isinstance(dt, datetime):
+                  dt = datetime.combine(dt, datetime.min.time())
+              return dt.astimezone(tz) if dt.tzinfo else tz.localize(dt)
+
+          neuer_stream_wird_oeffentlich = False
+          video_id = None
+          titel = "Gottesdienst Livestream"
+
+          if events:
+              next_event = min(events, key=get_start)
+              start_time = get_start(next_event)
+              start_time_utc = start_time.astimezone(pytz.utc)
+              datum_str = start_time.strftime("%d.%m.%Y")
+              titel = f"{next_event.get('SUMMARY', 'Gottesdienst')} ({datum_str})"
+              neuer_stream_wird_oeffentlich = ((start_time - now).total_seconds() / 3600 <= STUNDEN_VORHER_OEFFENTLICH)
+              ziel_status = "public" if neuer_stream_wird_oeffentlich else "unlisted"
+
+              upcoming_res = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=upcoming&broadcastType=all&maxResults=50", headers=headers).json()
+              aktueller_status = None
+              for item in upcoming_res.get("items", []):
+                  yt_titel = item["snippet"].get("title", "")
+                  yt_start_str = item["snippet"].get("scheduledStartTime", "")
+                  gleiche_zeit = False
+                  if yt_start_str:
+                      yt_start = datetime.fromisoformat(yt_start_str.replace("Z", "+00:00"))
+                      gleiche_zeit = abs((yt_start - start_time_utc).total_seconds()) < 120
+
+                  if yt_titel == titel or gleiche_zeit:
+                      video_id = item["id"]
+                      aktueller_status = item["status"].get("privacyStatus")
+                      print(f"Bereits vorhanden: {yt_titel} ({video_id}) -> wird nicht erneut angelegt.")
+                      break
+
+              if not video_id:
+                  streams_res = requests.get(f"{yt_base}/liveStreams?part=id,snippet&mine=true", headers=headers).json()
+                  if not streams_res.get("items"):
+                      raise Exception("Kein Stream-Schlüssel im YouTube Studio gefunden!")
+                  stream_id = streams_res["items"][0]["id"]
+
+                  broadcast_data = {
+                      "snippet": {"title": titel, "description": BESCHREIBUNG, "scheduledStartTime": start_time.isoformat()},
+                      "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": False},
+                      "contentDetails": {
+                          "enableAutoStart": True, "enableAutoStop": False, "latencyPreference": LATENZ,
+                          "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN,
+                          "enableEmbed": EINBETTEN_ERLAUBEN, "enableClosedCaptions": UNTERTITEL_ERLAUBEN
+                      }
+                  }
+                  broadcast_res = requests.post(f"{yt_base}/liveBroadcasts?part=snippet,status,contentDetails", headers=headers, json=broadcast_data).json()
+                  if "id" not in broadcast_res:
+                      raise Exception(f"Fehler beim Erstellen: {broadcast_res}")
+                  video_id = broadcast_res["id"]
+
+                  requests.post(f"{yt_base}/liveBroadcasts/bind?id={video_id}&part=id,contentDetails&streamId={stream_id}", headers=headers).raise_for_status()
+
+                  if os.path.exists("thumbnail.jpg"):
+                      with open("thumbnail.jpg", "rb") as img:
+                          thumb_url = "https://www.googleapis" + ".com/upload/youtube/v3/thumbnails/set?videoId=" + str(video_id) + "&uploadType=media"
+                          requests.post(thumb_url, headers={"Authorization": f"Bearer {access_token}", "Content-Type": "image/jpeg"}, data=img)
+                  aktueller_status = None
+
+              if aktueller_status != ziel_status:
+                  video_update = {
+                      "id": video_id,
+                      "snippet": {
+                          "title": titel, "description": BESCHREIBUNG, "tags": TAGS,
+                          "categoryId": KATEGORIE_ID, "defaultLanguage": "de", "defaultAudioLanguage": "de"
+                      },
+                      "status": {
+                          "privacyStatus": ziel_status, "embeddable": EINBETTEN_ERLAUBEN,
+                          "publicStatsViewable": STATISTIK_SICHTBAR, "license": "youtube",
+                          "selfDeclaredMadeForKids": False, "containsSyntheticMedia": False
+                      },
+                      "recordingDetails": {"recordingDate": start_time.isoformat()},
+                      "paidProductPlacementDetails": {"hasPaidProductPlacement": False}
+                  }
+                  requests.put(f"{yt_base}/videos?part=snippet,status,recordingDetails,paidProductPlacementDetails", headers=headers, json=video_update).raise_for_status()
+
+          completed_res = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=completed&broadcastType=all&maxResults=50", headers=headers).json()
+          for item in completed_res.get("items", []):
+              alt_id = item["id"]
+              alt_start_str = item["snippet"].get("actualStartTime") or item["snippet"].get("scheduledStartTime")
+              if item["status"].get("privacyStatus") == "public" and alt_start_str:
+                  alt_start = datetime.fromisoformat(alt_start_str.replace("Z", "+00:00")).astimezone(tz)
+                  if neuer_stream_wird_oeffentlich or (now - alt_start).total_seconds() / 86400 >= MAX_TAGE_OEFFENTLICH_DANACH:
+                      v_res = requests.get(f"{yt_base}/videos?part=snippet,status&id={alt_id}", headers=headers).json()
+                      if v_res.get("items"):
+                          v_item = v_res["items"][0]
+                          v_item["status"]["privacyStatus"] = "unlisted"
+                          requests.put(f"{yt_base}/videos?part=snippet,status", headers=headers, json={"id": alt_id, "snippet": v_item["snippet"], "status": v_item["status"]}).raise_for_status()
+
+          if video_id:
+              yt_url = "https://youtu" + ".be/" + str(video_id)
+              L, R = chr(60), chr(62)
+              html = (
+                  f"{L}!DOCTYPE html{R}\n{L}html lang=\"de\"{R}\n{L}head{R}\n  {L}meta charset=\"UTF-8\"{R}\n"
+                  f"  {L}title{R}{titel}{L}/title{R}\n  {L}meta http-equiv=\"refresh\" content=\"0; url={yt_url}\"{R}\n"
+                  f"  {L}script{R}window.location.href = \"{yt_url}\";{L}/script{R}\n{L}/head{R}\n{L}body{R}\n"
+                  f"  {L}p{R}Du wirst zum Livestream ({titel}) weitergeleitet. Falls nichts passiert, {L}a href=\"{yt_url}\"{R}klicke bitte hier{L}/a{R}.{L}/p{R}\n"
+                  f"{L}/body{R}\n{L}/html{R}\n"
+              )
+              with open("index.html", "w", encoding="utf-8") as f:
+                  f.write(html)
+              print(f"index.html erfolgreich aktualisiert auf: {yt_url}")
+          EOF
+
+      - name: Änderung auf GitHub speichern
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add index.html
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Nextcloud-Sync: Livestream & Sichtbarkeit aktualisiert" && git push)
