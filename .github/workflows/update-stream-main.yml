@@ -1,4 +1,4 @@
-name: Livestream & Sichtbarkeit aus Nextcloud-Kalender steuern
+name: Livestream & Sichtbarkeit aus Nextcloud-Kalender ytlivestream steuern
 
 on:
   schedule:
