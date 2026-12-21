@@ -1,4 +1,4 @@
-name: Livestream & Sichtbarkeit aus Nextcloud-Kalender steuern
+name: Livestream & Sichtbarkeit aus Nextcloud-Kalender Heslach-Termine steuern
 
 on:
   schedule:
@@ -36,19 +36,20 @@ jobs:
 
           # --- EINSTELLUNGEN FÜR EURE GEMEINDE ---
           # Nur Termine, deren Titel mindestens eines dieser Wörter enthält, werden gestreamt (Groß-/Kleinschreibung egal):
-          FILTER_BEGRIFFE = ["gottesdienst", "andacht", "trauung", "trauerfeier", "hochzeit"]
+          FILTER_BEGRIFFE = ["gottesdienst", "andacht", "christvesper", "trauung", "trauerfeier"]
+
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
           STUNDEN_VORHER_OEFFENTLICH = 24
           MAX_TAGE_OEFFENTLICH_DANACH = 2
 
           EINBETTEN_ERLAUBEN = False
-          ZURUECKSPULEN_ERLAUBEN = True
+          ZURUECKSPULEN_ERLAUBEN = False
           STATISTIK_SICHTBAR = False
           STREAM_AUFZEICHNEN = True
           UNTERTITEL_ERLAUBEN = False
           LATENZ = "normal"
           KATEGORIE_ID = "29"
-          TAGS = ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach", "Live", "IPTV"]
+          TAGS = ["Gottesdienst", "Livestream", "Kirche"]
           # ---------------------------------------
 
           tz = pytz.timezone("Europe/Berlin")
@@ -72,13 +73,13 @@ jobs:
           cal_res.raise_for_status()
           calendar = icalendar.Calendar.from_ical(cal_res.content)
           alle_events = recurring_ical_events.of(calendar).between(now, now + timedelta(days=14))
-          
+
           # Nur Termine behalten, die eines der Stichwörter im Titel haben
           events = [
               ev for ev in alle_events
               if any(wort.lower() in str(ev.get("SUMMARY", "")).lower() for wort in FILTER_BEGRIFFE)
           ]
-          
+
           def get_start(ev):
               dt = ev.get("DTSTART").dt
               if not isinstance(dt, datetime):
@@ -124,7 +125,7 @@ jobs:
                       "snippet": {"title": titel, "description": BESCHREIBUNG, "scheduledStartTime": start_time.isoformat()},
                       "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": False},
                       "contentDetails": {
-                          "enableAutoStart": True, "enableAutoStop": False, "latencyPreference": LATENZ,
+                          "enableAutoStart": True, "enableAutoStop": True, "latencyPreference": LATENZ,
                           "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN,
                           "enableEmbed": EINBETTEN_ERLAUBEN, "enableClosedCaptions": UNTERTITEL_ERLAUBEN
                       }
@@ -158,6 +159,8 @@ jobs:
                       "paidProductPlacementDetails": {"hasPaidProductPlacement": False}
                   }
                   requests.put(f"{yt_base}/videos?part=snippet,status,recordingDetails,paidProductPlacementDetails", headers=headers, json=video_update).raise_for_status()
+          else:
+              print("Kein passender Termin (mit den Filterbegriffen) in den nächsten 14 Tagen gefunden.")
 
           completed_res = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=completed&broadcastType=all&maxResults=50", headers=headers).json()
           for item in completed_res.get("items", []):
