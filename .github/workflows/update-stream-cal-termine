@@ -28,7 +28,7 @@ jobs:
           CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          ICAL_URL: ${{ secrets.ICAL_URL }}
+          ICAL_URL: ${{ secrets.ICAL_URL_TERMINE }}
         run: |
           python3 - << 'EOF'
           import os, requests, pytz, icalendar, recurring_ical_events
