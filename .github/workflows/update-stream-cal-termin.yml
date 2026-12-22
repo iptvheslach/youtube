@@ -36,7 +36,7 @@ jobs:
 
           # --- EINSTELLUNGEN FÜR EURE GEMEINDE ---
           # Nur Termine, deren Titel mindestens eines dieser Wörter enthält, werden gestreamt (Groß-/Kleinschreibung egal):
-          FILTER_BEGRIFFE = ["gottesdienst", "andacht", "christvesper", "trauung", "trauerfeier"]
+          FILTER_BEGRIFFE = ["gottesdienst", "andacht", "hochzeit", "trauung", "trauerfeier", "livestream"]
 
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
           STUNDEN_VORHER_OEFFENTLICH = 24
@@ -49,7 +49,7 @@ jobs:
           UNTERTITEL_ERLAUBEN = False
           LATENZ = "normal"
           KATEGORIE_ID = "29"
-          TAGS = ["Gottesdienst", "Livestream", "Kirche"]
+          TAGS = ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach"]
           # ---------------------------------------
 
           tz = pytz.timezone("Europe/Berlin")
