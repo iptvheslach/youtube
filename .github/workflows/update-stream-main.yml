@@ -36,7 +36,7 @@ jobs:
 
           # --- EINSTELLUNGEN FÜR EURE GEMEINDE ---
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
-          STUNDEN_VORHER_OEFFENTLICH = 24
+          STUNDEN_VORHER_OEFFENTLICH = 30
           MAX_TAGE_OEFFENTLICH_DANACH = 2
 
           EINBETTEN_ERLAUBEN = False
