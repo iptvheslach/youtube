@@ -40,6 +40,9 @@ jobs:
           
           # 2. Stichwörter für das Feld "Ort" (leer lassen [], wenn der Ort egal ist):
           FILTER_ORTE = ["heslach"]
+
+          # 3. Stream in YouTube 15 Min. vor Kalendertermin ansetzen
+          VORLAUF_MINUTEN = 15
           
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
           STUNDEN_VORHER_OEFFENTLICH = 24
@@ -96,9 +99,13 @@ jobs:
 
           if events:
               next_event = min(events, key=get_start)
-              start_time = get_start(next_event)
+              kalender_zeit = get_start(next_event)
+              
+              # YouTube-Startzeit um VORLAUF_MINUTEN vorverlegen (z. B. 09:15 statt 09:30)
+              start_time = kalender_zeit - timedelta(minutes=VORLAUF_MINUTEN)
               start_time_utc = start_time.astimezone(pytz.utc)
-              datum_str = start_time.strftime("%d.%m.%Y")
+              
+              datum_str = kalender_zeit.strftime("%d.%m.%Y")
               titel = f"{next_event.get('SUMMARY', 'Gottesdienst')} ({datum_str})"
               neuer_stream_wird_oeffentlich = ((start_time - now).total_seconds() / 3600 <= STUNDEN_VORHER_OEFFENTLICH)
               ziel_status = "public" if neuer_stream_wird_oeffentlich else "unlisted"
