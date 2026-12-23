@@ -35,9 +35,12 @@ jobs:
           from datetime import datetime, timedelta
 
           # --- EINSTELLUNGEN FÜR EURE GEMEINDE ---
-          # Nur Termine, deren Titel mindestens eines dieser Wörter enthält, werden gestreamt (Groß-/Kleinschreibung egal):
+          # 1. Stichwörter für den Titel (mindestens eines muss vorkommen):
           FILTER_BEGRIFFE = ["gottesdienst", "andacht", "hochzeit", "trauung", "trauerfeier", "livestream"]
-
+          
+          # 2. Stichwörter für das Feld "Ort" (leer lassen [], wenn der Ort egal ist):
+          FILTER_ORTE = ["heslach"]
+          
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
           STUNDEN_VORHER_OEFFENTLICH = 24
           MAX_TAGE_OEFFENTLICH_DANACH = 2
@@ -74,10 +77,11 @@ jobs:
           calendar = icalendar.Calendar.from_ical(cal_res.content)
           alle_events = recurring_ical_events.of(calendar).between(now, now + timedelta(days=14))
 
-          # Nur Termine behalten, die eines der Stichwörter im Titel haben
+          # Nur Termine behalten, die Titel-Stichwort UND (falls angegeben) Orts-Stichwort enthalten
           events = [
               ev for ev in alle_events
               if any(wort.lower() in str(ev.get("SUMMARY", "")).lower() for wort in FILTER_BEGRIFFE)
+              and (not FILTER_ORTE or any(ort.lower() in str(ev.get("LOCATION", "")).lower() for ort in FILTER_ORTE))
           ]
 
           def get_start(ev):
