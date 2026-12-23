@@ -193,23 +193,25 @@ jobs:
 
                   # 2. Ansonsten nach 2 Tagen (oder wenn neuer Stream öffentlich wird) auf "unlisted" setzen
                   if alt_status == "public" and (neuer_stream_wird_oeffentlich or tage_vergangen >= MAX_TAGE_OEFFENTLICH_DANACH):
-          v_res =    		       requests.get(f"{yt_base}/videos?part=snippet,status&id={alt_id}", headers=headers).json()
-          if v_res.get("items"):
-          v_item = v_res["items"][0] v_item["status"]["privacyStatus"] = "unlisted" requests.put(f"{yt_base}/videos?part=snippet,status", headers=headers, json={"id": alt_id, "snippet": v_item["snippet"], "status": v_item["status"]}).raise_for_status()
-          print(f"Auf 'unlisted' gesetzt: {alt_titel}")
+                      v_res = requests.get(f"{yt_base}/videos?part=snippet,status&id={alt_id}", headers=headers).json()
+                      if v_res.get("items"):
+                          v_item = v_res["items"][0]
+                          v_item["status"]["privacyStatus"] = "unlisted"
+                          requests.put(f"{yt_base}/videos?part=snippet,status", headers=headers, json={"id": alt_id, "snippet": v_item["snippet"], "status": v_item["status"]}).raise_for_status()
+                          print(f"Auf 'unlisted' gesetzt: {alt_titel}")
+
           if video_id:
-          yt_url = "https://youtu" + ".be/" + str(video_id)
-          L, R = chr(60), chr(62)
-          html = (
-          f"{L}!DOCTYPE html{R}\n{L}html lang="de" {R}\n{L}head{R}\n  {L}meta 
-          charset="UTF-8" {R}\n"
-          f"  {L}title{R}{titel}{L}/title{R}\n  {L}meta http-equiv="refresh" content="0; url={yt_url}"{R}\n"
-          f"  {L}script{R}window.location.href = "{yt_url}";{L}/script{R}\n{L}/head{R}\n{L}body{R}\n"
-          f"  {L}p{R}Du wirst zum Livestream ({titel}) weitergeleitet. Falls nichts passiert, {L}a href="{yt_url}"{R}klicke bitte hier{L}/a{R}.{L}/p{R}\n"
-          f"{L}/body{R}\n{L}/html{R}\n"
-          )
-          with open("index.html", "w", encoding="utf-8") as f:
-          f.write(html)
+              yt_url = "https://youtu" + ".be/" + str(video_id)
+              L, R = chr(60), chr(62)
+              html = (
+                  f"{L}!DOCTYPE html{R}\n{L}html lang='de'{R}\n{L}head{R}\n  {L}meta charset='UTF-8'{R}\n"
+                  f"  {L}title{R}{titel}{L}/title{R}\n  {L}meta http-equiv='refresh' content='0; url={yt_url}'{R}\n"
+                  f"  {L}script{R}window.location.href = '{yt_url}';{L}/script{R}\n{L}/head{R}\n{L}body{R}\n"
+                  f"  {L}p{R}Du wirst zum Livestream ({titel}) weitergeleitet. Falls nichts passiert, {L}a href='{yt_url}'{R}klicke bitte hier{L}/a{R}.{L}/p{R}\n"
+                  f"{L}/body{R}\n{L}/html{R}\n"
+              )
+              with open("index.html", "w", encoding="utf-8") as f:
+                  f.write(html)
               print(f"index.html erfolgreich aktualisiert auf: {yt_url}")
           EOF
 
