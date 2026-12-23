@@ -46,7 +46,7 @@ jobs:
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
           STUNDEN_VORHER_OEFFENTLICH = 24  # 24 Stunden vor Start auf "public" schalten
           MAX_TAGE_OEFFENTLICH_DANACH = 2  # Nach 2 Tagen auf "unlisted" setzen
-          MAX_TAGE_BIS_LOESCHUNG = 60      # Nach 60 Tagen endgültig löschen (0 = nie löschen)
+          MAX_TAGE_BIS_LOESCHUNG = 120      # Nach 60 Tagen endgültig löschen (0 = nie löschen)
 
           EINBETTEN_ERLAUBEN = False
           ZURUECKSPULEN_ERLAUBEN = True
