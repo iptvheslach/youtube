@@ -1,4 +1,4 @@
-name: Livestream & Sichtbarkeit aus Nextcloud-Kalender Heslach-Termine steuern
+name: Livestream & Sichtbarkeit aus Nextcloud-Kalender Heslach-Termine steuern und löschen
 
 on:
   schedule:
