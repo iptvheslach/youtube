@@ -201,8 +201,8 @@ jobs:
           yt_url = "https://youtu" + ".be/" + str(video_id)
           L, R = chr(60), chr(62)
           html = (
-          f"{L}!DOCTYPE html{R}\n{L}html lang="de"{R}\n{L}head{R}\n  {L}meta 
-          charset="UTF-8"{R}\n"
+          f"{L}!DOCTYPE html{R}\n{L}html lang="de" {R}\n{L}head{R}\n  {L}meta 
+          charset="UTF-8" {R}\n"
           f"  {L}title{R}{titel}{L}/title{R}\n  {L}meta http-equiv="refresh" content="0; url={yt_url}"{R}\n"
           f"  {L}script{R}window.location.href = "{yt_url}";{L}/script{R}\n{L}/head{R}\n{L}body{R}\n"
           f"  {L}p{R}Du wirst zum Livestream ({titel}) weitergeleitet. Falls nichts passiert, {L}a href="{yt_url}"{R}klicke bitte hier{L}/a{R}.{L}/p{R}\n"
