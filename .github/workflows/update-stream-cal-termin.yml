@@ -48,7 +48,7 @@ jobs:
           STUNDEN_VORHER_OEFFENTLICH = 24
           MAX_TAGE_OEFFENTLICH_DANACH = 2
           
-          TITEL_FEST = "Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach"
+          # TITEL_FEST = "Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach"
           EINBETTEN_ERLAUBEN = False
           ZURUECKSPULEN_ERLAUBEN = True
           STATISTIK_SICHTBAR = False
@@ -108,7 +108,7 @@ jobs:
               
               datum_str = kalender_zeit.strftime("%d.%m.%Y")
               titel = f"{next_event.get('SUMMARY', 'Gottesdienst')} ({datum_str})"
-              titel = TITEL_FEST
+              # titel = TITEL_FEST
               neuer_stream_wird_oeffentlich = ((start_time - now).total_seconds() / 3600 <= STUNDEN_VORHER_OEFFENTLICH)
               ziel_status = "public" if neuer_stream_wird_oeffentlich else "unlisted"
 
