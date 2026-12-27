@@ -94,8 +94,8 @@ jobs:
           cfg = {
               "titel_vorlage": "Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach ({datum})",
               "beschreibung": "Herzlich willkommen zum Livestream unserer Gemeinde!",
-              "filter_begriffe": ["gottesdienst", "andacht", "hochzeit", "trauung", "trauerfeier", "livestream"],
-              "filter_orte": ["heslach"],
+              "filter_begriffe": ["Gottesdienst", "andacht", "hochzeit", "trauung", "trauerfeier", "livestream"],
+              "filter_orte": ["Heslach"],
               "vorlauf_minuten": 15,
               "stunden_vorher_oeffentlich": 30,
               "max_tage_oeffentlich": 2,
@@ -151,11 +151,18 @@ jobs:
 
           cal_res = requests.get(os.environ["ICAL_URL"])
           cal_res.raise_for_status()
+          alle_roh = recurring_ical_events.of(icalendar.Calendar.from_ical(cal_res.content)).between(now, now + timedelta(days=30))
+          print("Roh-Termine aus Nextcloud (nächste 30 Tage):", len(alle_roh))
+          for e in alle_roh:
+              print(" -> Gefunden:", e.get("DTSTART").dt, "| Titel:", e.get("SUMMARY"), "| Ort:", e.get("LOCATION"))
+
           events = [
-              ev for ev in recurring_ical_events.of(icalendar.Calendar.from_ical(cal_res.content)).between(now, now + timedelta(days=14))
+              ev for ev in alle_roh
               if any(w.lower() in str(ev.get("SUMMARY", "")).lower() for w in cfg["filter_begriffe"])
               and (not cfg["filter_orte"] or any(o.lower() in str(ev.get("LOCATION", "")).lower() for o in cfg["filter_orte"]))
           ]
+          print("Passende Termine nach Filter:", len(events))
+
           print(f"Gefundene Termine im Kalender (gesamt): {len(events)}")
           print(f"Davon passend nach Filter: {len(events)}")
 
