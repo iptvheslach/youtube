@@ -32,7 +32,8 @@ jobs:
           from datetime import datetime, timedelta
 
           # --- EINSTELLUNGEN ---
-          TITEL_VORLAGE = "Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach ({datum})"
+          # TITEL_VORLAGE = "Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach ({datum})"
+          TITEL_VORLAGE = "Gottedienst Livestream ({datum})"
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
           FILTER_BEGRIFFE = ["gottesdienst", "andacht", "hochzeit", "trauung", "trauerfeier", "livestream"]
           
@@ -57,9 +58,6 @@ jobs:
           now = datetime.now(tz)
 
           token_res = requests.post("https://oauth2.googleapis" + ".com/token", data={
-          
-
-
               "client_id": os.environ["CLIENT_ID"], "client_secret": os.environ["CLIENT_SECRET"],
               "refresh_token": os.environ["REFRESH_TOKEN"], "grant_type": "refresh_token"
           }).json()
