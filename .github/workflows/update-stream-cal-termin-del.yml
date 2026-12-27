@@ -12,15 +12,11 @@ jobs:
   calendar-to-youtube:
     runs-on: ubuntu-latest
     steps:
-
       - uses: actions/checkout@v5
-
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-
       - run: pip install requests pytz icalendar recurring-ical-events
-
       - env:
           CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
@@ -32,18 +28,14 @@ jobs:
           from datetime import datetime, timedelta
 
           # --- EINSTELLUNGEN ---
-          # TITEL_VORLAGE = "Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach ({datum})"
-          TITEL_VORLAGE = "Gottedienst Livestream ({datum})"
+          TITEL_VORLAGE = "Gottesdienst Livestream ({datum})"
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
           FILTER_BEGRIFFE = ["gottesdienst", "andacht", "hochzeit", "trauung", "trauerfeier", "livestream"]
-          
           FILTER_ORTE = ["heslach"]                 # z. B. ["vaihingen"] - leer lassen [], wenn Ort egal
-          
           VORLAUF_MINUTEN = 15             # Stream in YouTube 15 Min. vor Kalendertermin ansetzen
-          STUNDEN_VORHER_OEFFENTLICH = 30  # 30 Std. vor Start auf "public" schalten
+          STUNDEN_VORHER_OEFFENTLICH = 30  # 24 Std. vor Start auf "public" schalten
           MAX_TAGE_OEFFENTLICH_DANACH = 2  # Nach 2 Tagen auf "unlisted" setzen
           MAX_TAGE_BIS_LOESCHUNG = 120      # Nach 60 Tagen endgültig löschen (0 = nie)
-          
           EINBETTEN_ERLAUBEN = False
           ZURUECKSPULEN_ERLAUBEN = True
           STATISTIK_SICHTBAR = False
@@ -61,14 +53,12 @@ jobs:
               "client_id": os.environ["CLIENT_ID"], "client_secret": os.environ["CLIENT_SECRET"],
               "refresh_token": os.environ["REFRESH_TOKEN"], "grant_type": "refresh_token"
           }).json()
-
           access_token = token_res["access_token"]
           headers = {"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"}
           yt_base = "https://www.googleapis" + ".com/youtube/v3"
 
           cal_res = requests.get(os.environ["ICAL_URL"])
           cal_res.raise_for_status()
-          
           events = [
               ev for ev in recurring_ical_events.of(icalendar.Calendar.from_ical(cal_res.content)).between(now, now + timedelta(days=14))
               if any(w.lower() in str(ev.get("SUMMARY", "")).lower() for w in FILTER_BEGRIFFE)
@@ -83,70 +73,63 @@ jobs:
           neuer_stream_oeffentlich, video_id, titel = False, None, "Gottesdienst Livestream"
 
           if events:
-              next_event = min(events, key=get_start)
-              kalender_zeit = get_start(next_event)
-          
-              start_time = kalender_zeit - timedelta(minutes=VORLAUF_MINUTEN)
-
-              titel = TITEL_VORLAGE.format(datum=kalender_zeit.strftime("%d.%m.%Y"))
-
+              next_ev = min(events, key=get_start)
+              kal_zeit = get_start(next_ev)
+              start_time = kal_zeit - timedelta(minutes=VORLAUF_MINUTEN)
+              titel = TITEL_VORLAGE.format(datum=kal_zeit.strftime("%d.%m.%Y"))
               neuer_stream_oeffentlich = ((start_time - now).total_seconds() / 3600 <= STUNDEN_VORHER_OEFFENTLICH)
               ziel_status = "public" if neuer_stream_oeffentlich else "unlisted"
 
-              upcoming_res = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=upcoming_res&broadcastType=all&maxResults=50", headers=headers).json()
-              aktueller_status = None
-              for item in upcoming_res.get("items", []):
- 
-                  yt_start_str = item["snippet"].get("scheduledStartTime", "")
-                  gleiche_zeit = abs((datetime.fromisoformat(yt_start_str.replace("Z", "+00:00")) - start_time.astimezone(pytz.utc)).total_seconds()) < 120 if yt_start_str else False
-          
-
-                  if item["snippet"].get("title") == titel or gleiche_zeit:
-                      video_id, aktueller_status = item["id"], item["status"].get("privacyStatus")
+              upcoming = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&mine=true&maxResults=50", headers=headers).json()
+              akt_status = None
+              for item in upcoming.get("items", []):
+                  yt_tit = item["snippet"].get("title", "")
+                  yt_s = item["snippet"].get("scheduledStartTime", "")
+                  gleich = abs((datetime.fromisoformat(yt_s.replace("Z", "+00:00")) - start_time.astimezone(pytz.utc)).total_seconds()) < 120 if yt_s else False
+                  if datum_str in yt_tit or yt_tit == titel or gleich:
+                      video_id, akt_status = item["id"], item["status"].get("privacyStatus")
+                      print(f"Bereits vorhanden: {yt_tit} ({video_id}) -> kein neuer Eintrag.")
                       break
 
               if not video_id:
                   s_id = requests.get(f"{yt_base}/liveStreams?part=id&mine=true", headers=headers).json()["items"][0]["id"]
-
-                  broadcast_data = {
+                  b_data = {
                       "snippet": {"title": titel, "description": BESCHREIBUNG, "scheduledStartTime": start_time.isoformat()},
                       "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": False},
-                      "contentDetails": {"enableAutoStart": True, "enableAutoStop": False, "latencyPreference": LATENZ, "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN, "enableEmbed": EINBETTEN_ERLAUBEN, "enableClosedCaptions": UNTERTITEL_ERLAUBEN}
+                      "contentDetails": {"enableAutoStart": True, "enableAutoStop": True, "latencyPreference": LATENZ, "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN, "enableEmbed": EINBETTEN_ERLAUBEN, "enableClosedCaptions": UNTERTITEL_ERLAUBEN}
                   }
-                  video_id = requests.post(f"{yt_base}/liveBroadcasts?part=snippet,status,contentDetails", headers=headers, json=broadcast_data).json()["id"]
-
+                  video_id = requests.post(f"{yt_base}/liveBroadcasts?part=snippet,status,contentDetails", headers=headers, json=b_data).json()["id"]
                   requests.post(f"{yt_base}/liveBroadcasts/bind?id={video_id}&part=id&streamId={s_id}", headers=headers).raise_for_status()
-
                   if os.path.exists("thumbnail.jpg"):
                       with open("thumbnail.jpg", "rb") as img:
                           requests.post("https://www.googleapis" + f".com/upload/youtube/v3/thumbnails/set?videoId={video_id}&uploadType=media", headers={"Authorization": f"Bearer {access_token}", "Content-Type": "image/jpeg"}, data=img)
-                  aktueller_status = None
+                  akt_status = None
 
-              if aktueller_status != ziel_status:
-                  video_update = {
+              if akt_status != ziel_status:
+                  v_upd = {
                       "id": video_id,
                       "snippet": {"title": titel, "description": BESCHREIBUNG, "tags": TAGS, "categoryId": KATEGORIE_ID, "defaultLanguage": "de", "defaultAudioLanguage": "de"},
                       "status": {"privacyStatus": ziel_status, "embeddable": EINBETTEN_ERLAUBEN, "publicStatsViewable": STATISTIK_SICHTBAR, "license": "youtube", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": False},
                       "recordingDetails": {"recordingDate": start_time.isoformat()},
                       "paidProductPlacementDetails": {"hasPaidProductPlacement": False}
                   }
-                  requests.put(f"{yt_base}/videos?part=snippet,status,recordingDetails,paidProductPlacementDetails", headers=headers, json=video_update).raise_for_status()
+                  requests.put(f"{yt_base}/videos?part=snippet,status,recordingDetails,paidProductPlacementDetails", headers=headers, json=v_upd).raise_for_status()
 
           completed = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=completed&broadcastType=all&maxResults=50", headers=headers).json()
           for item in completed.get("items", []):
-              alt_id, a_tit, a_stat = item["id"], item["snippet"].get("title", ""), item["status"].get("privacyStatus")
-              alt_start = item["snippet"].get("actualStartTime") or item["snippet"].get("scheduledStartTime")
-              if alt_start:
-                  tage = (now - datetime.fromisoformat(alt_start.replace("Z", "+00:00")).astimezone(tz)).total_seconds() / 86400
+              a_id, a_tit, a_stat = item["id"], item["snippet"].get("title", ""), item["status"].get("privacyStatus")
+              a_str = item["snippet"].get("actualStartTime") or item["snippet"].get("scheduledStartTime")
+              if a_str:
+                  tage = (now - datetime.fromisoformat(a_str.replace("Z", "+00:00")).astimezone(tz)).total_seconds() / 86400
                   if MAX_TAGE_BIS_LOESCHUNG > 0 and tage >= MAX_TAGE_BIS_LOESCHUNG and any(w.lower() in a_tit.lower() for w in FILTER_BEGRIFFE):
-                      requests.delete(f"{yt_base}/videos?id={alt_id}", headers=headers)
+                      requests.delete(f"{yt_base}/videos?id={a_id}", headers=headers)
                       continue
                   if a_stat == "public" and (neuer_stream_oeffentlich or tage >= MAX_TAGE_OEFFENTLICH_DANACH):
-                      v_res = requests.get(f"{yt_base}/videos?part=snippet,status&id={alt_id}", headers=headers).json()
+                      v_res = requests.get(f"{yt_base}/videos?part=snippet,status&id={a_id}", headers=headers).json()
                       if v_res.get("items"):
-                          v_item = v_res["items"][0]
-                          v_item["status"]["privacyStatus"] = "unlisted"
-                          requests.put(f"{yt_base}/videos?part=snippet,status", headers=headers, json={"id": alt_id, "snippet": v_item["snippet"], "status": v_item["status"]}).raise_for_status()
+                          v_it = v_res["items"][0]
+                          v_it["status"]["privacyStatus"] = "unlisted"
+                          requests.put(f"{yt_base}/videos?part=snippet,status", headers=headers, json={"id": a_id, "snippet": v_it["snippet"], "status": v_it["status"]}).raise_for_status()
 
           if video_id:
               yt_url = "https://youtu" + ".be/" + str(video_id)
@@ -155,7 +138,6 @@ jobs:
               with open("index.html", "w", encoding="utf-8") as f:
                   f.write(html)
           EOF
-
       - run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
