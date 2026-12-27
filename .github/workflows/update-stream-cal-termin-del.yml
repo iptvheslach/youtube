@@ -76,7 +76,8 @@ jobs:
               next_ev = min(events, key=get_start)
               kal_zeit = get_start(next_ev)
               start_time = kal_zeit - timedelta(minutes=VORLAUF_MINUTEN)
-              titel = TITEL_VORLAGE.format(datum=kal_zeit.strftime("%d.%m.%Y"))
+              datum_str = kal_zeit.strftime("%d.%m.%Y")
+              titel = TITEL_VORLAGE.format(datum=datum_str)
               neuer_stream_oeffentlich = ((start_time - now).total_seconds() / 3600 <= STUNDEN_VORHER_OEFFENTLICH)
               ziel_status = "public" if neuer_stream_oeffentlich else "unlisted"
 
