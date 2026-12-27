@@ -99,8 +99,8 @@ jobs:
               aktueller_status = None
               for item in upcoming_res.get("items", []):
  
-                  yt_start-str = item["snippet"].get("scheduledStartTime", "")
-                  gleiche_zeit = abs((datetime.fromisoformat(yt_start-str.replace("Z", "+00:00")) - start_time.astimezone(pytz.utc)).total_seconds()) < 120 if yt_start-str else False
+                  yt_start_str = item["snippet"].get("scheduledStartTime", "")
+                  gleiche_zeit = abs((datetime.fromisoformat(yt_start_str.replace("Z", "+00:00")) - start_time.astimezone(pytz.utc)).total_seconds()) < 120 if yt_start_str else False
           
 
                   if item["snippet"].get("title") == titel or gleiche_zeit:
