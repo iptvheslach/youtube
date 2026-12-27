@@ -36,7 +36,7 @@ jobs:
           BESCHREIBUNG = "Herzlich willkommen zum Livestream unserer Gemeinde!"
           FILTER_BEGRIFFE = ["gottesdienst", "andacht", "hochzeit", "trauung", "trauerfeier", "livestream"]
           
-          FILTER_ORTE = [heslach]                 # z. B. ["vaihingen"] - leer lassen [], wenn Ort egal
+          FILTER_ORTE = ["heslach"]                 # z. B. ["vaihingen"] - leer lassen [], wenn Ort egal
           
           VORLAUF_MINUTEN = 15             # Stream in YouTube 15 Min. vor Kalendertermin ansetzen
           STUNDEN_VORHER_OEFFENTLICH = 30  # 30 Std. vor Start auf "public" schalten
