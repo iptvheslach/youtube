@@ -95,7 +95,7 @@ jobs:
               "titel_vorlage": "Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach ({datum})",
               "beschreibung": "Herzlich willkommen zum Livestream unserer Gemeinde!",
               "filter_begriffe": ["gottesdienst", "andacht", "hochzeit", "trauung", "trauerfeier", "livestream"],
-              "filter_orte": [heslach],
+              "filter_orte": ["heslach"],
               "vorlauf_minuten": 15,
               "stunden_vorher_oeffentlich": 30,
               "max_tage_oeffentlich": 2,
