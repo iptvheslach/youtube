@@ -1,0 +1,35 @@
+{
+  "titel_vorlage": "Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach ({datum})",
+  "beschreibung": "Herzlich willkommen zum Livestream unserer Gemeinde!",
+  "filter_begriffe": [
+    "gottesdienst",
+    "andacht",
+    "hochzeit",
+    "trauung",
+    "trauerfeier",
+    "livestream"
+  ],
+  "filter_orte": [
+    "heslach"
+  ],
+  "vorlauf_minuten": 15,
+  "stunden_vorher_oeffentlich": 30,
+  "max_tage_oeffentlich": 2,
+  "max_tage_loeschung": 120,
+  "einbetten_erlauben": false,
+  "zurueckspulen_erlauben": true,
+  "statistik_sichtbar": false,
+  "stream_aufzeichnen": true,
+  "untertitel_erlauben": false,
+  "latenz": "normal",
+  "kategorie_id": "29",
+  "tags": [
+    "Gottesdienst",
+    "Livestream",
+    "Kirche",
+    "NAK",
+    "Neuapostolische Kirche",
+    "Stuttgart-Heslach"
+  ],
+  "auto_stop": true
+}
