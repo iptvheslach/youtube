@@ -107,7 +107,7 @@ jobs:
               "untertitel_erlauben": False,
               "latenz": "normal",
               "kategorie_id": "29",
-              "tags": ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach"]
+              "tags": ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach"],
               "auto_stop": True,
           }
           if os.path.exists(config_file):
