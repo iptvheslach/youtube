@@ -79,7 +79,7 @@ jobs:
 
           def get_start(ev):
               dt = ev.get("DTSTART").dt
-          dt = datetime.combine(dt, datetime.min.time()) if not isinstance(dt, datetime) else dt
+              dt = datetime.combine(dt, datetime.min.time()) if not isinstance(dt, datetime) else dt
               return dt.astimezone(tz) if dt.tzinfo else tz.localize(dt)
 
           neuer_stream_oeffentlich, video_id, titel = False, None, "Gottesdienst Livestream"
