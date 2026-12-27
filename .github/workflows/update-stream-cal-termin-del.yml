@@ -156,6 +156,8 @@ jobs:
               if any(w.lower() in str(ev.get("SUMMARY", "")).lower() for w in cfg["filter_begriffe"])
               and (not cfg["filter_orte"] or any(o.lower() in str(ev.get("LOCATION", "")).lower() for o in cfg["filter_orte"]))
           ]
+          print(f"Gefundene Termine im Kalender (gesamt): {len(alle_events)}")
+          print(f"Davon passend nach Filter: {len(events)}")
 
           def get_start(ev):
               dt = ev.get("DTSTART").dt
