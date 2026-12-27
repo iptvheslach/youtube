@@ -97,7 +97,7 @@ jobs:
                   b_data = {
                       "snippet": {"title": titel, "description": BESCHREIBUNG, "scheduledStartTime": start_time.isoformat()},
                       "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": False},
-                      "contentDetails": {"enableAutoStart": True, "enableAutoStop": True, "latencyPreference": LATENZ, "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN, "enableEmbed": EINBETTEN_ERLAUBEN, "enableClosedCaptions": UNTERTITEL_ERLAUBEN}
+                      "contentDetails": {"enableAutoStart": True, "enableAutoStop": False, "latencyPreference": LATENZ, "enableDvr": ZURUECKSPULEN_ERLAUBEN, "recordFromStart": STREAM_AUFZEICHNEN, "enableEmbed": EINBETTEN_ERLAUBEN, "enableClosedCaptions": UNTERTITEL_ERLAUBEN}
                   }
                   video_id = requests.post(f"{yt_base}/liveBroadcasts?part=snippet,status,contentDetails", headers=headers, json=b_data).json()["id"]
                   requests.post(f"{yt_base}/liveBroadcasts/bind?id={video_id}&part=id&streamId={s_id}", headers=headers).raise_for_status()
