@@ -190,7 +190,7 @@ jobs:
                   gleich = abs((datetime.fromisoformat(yt_s.replace("Z", "+00:00")) - start_time.astimezone(pytz.utc)).total_seconds()) < 120 if yt_s else False
                   if datum_str in yt_tit or yt_tit == titel or gleich:
                       video_id, akt_status = item["id"], item["status"].get("privacyStatus")
-                      print(f"Bereits vorhanden: {yt_titel} ({video_id}) -> wird nicht erneut angelegt.")
+                      print(f"Bereits vorhanden: {yt_tit} ({video_id}) -> wird nicht erneut angelegt.")
                       break
 
               if not video_id:
