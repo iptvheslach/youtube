@@ -73,7 +73,7 @@ jobs:
           CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          ICAL_URL: ${{ secrets.ICAL_URL }}
+          ICAL_URL: ${{ secrets.ICAL_URL_TERMINE }}
           IN_TITEL: ${{ github.event.inputs.titel_vorlage }}
           IN_BESCHREIBUNG: ${{ github.event.inputs.beschreibung }}
           IN_VORLAUF: ${{ github.event.inputs.vorlauf_minuten }}
