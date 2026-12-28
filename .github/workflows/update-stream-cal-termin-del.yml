@@ -108,7 +108,7 @@ jobs:
               "latenz": "normal",
               "kategorie_id": "29",
               "tags": ["Gottesdienst", "Livestream", "Kirche", "NAK", "Neuapostolische Kirche", "Stuttgart-Heslach"],
-              "auto_stop": True,
+              "auto_stop": False,
           }
           if os.path.exists(config_file):
               with open(config_file, "r", encoding="utf-8") as f:
