@@ -47,6 +47,15 @@ on:
           - unverändert
           - ja
           - nein
+      made_for_kids:
+        description: 'Speziell für Kinder? (ja = Chat & Kommentare automatisch aus)'
+        required: true
+        default: 'unverändert'
+        type: choice
+        options:
+          - unverändert
+          - ja
+          - nein      
       auto_stop:
         description: 'Auto-Stop aktivieren? (unverändert / ja / nein)'
         required: false
@@ -56,6 +65,7 @@ on:
           - unverändert
           - ja
           - nein
+     
 
 permissions:
   contents: write
@@ -83,6 +93,7 @@ jobs:
           IN_EINBETTEN: ${{ github.event.inputs.einbetten_erlauben }}
           IN_DVR: ${{ github.event.inputs.zurueckspulen_erlauben }}
           IN_AUTOSTOP: ${{ github.event.inputs.auto_stop }}
+          IN_KIDS: ${{ github.event.inputs.made_for_kids }}
 
         run: |
           python3 - << 'EOF'
@@ -104,6 +115,7 @@ jobs:
               "zurueckspulen_erlauben": True,
               "statistik_sichtbar": False,
               "stream_aufzeichnen": True,
+              "made_for_kids": True,
               "untertitel_erlauben": False,
               "latenz": "normal",
               "kategorie_id": "29",
@@ -131,6 +143,8 @@ jobs:
               cfg["einbetten_erlauben"] = (os.environ["IN_EINBETTEN"] == "ja")
           if os.environ.get("IN_DVR") in ["ja", "nein"]:
               cfg["zurueckspulen_erlauben"] = (os.environ["IN_DVR"] == "ja")
+          if os.environ.get("IN_KIDS") in ["ja", "nein"]:
+              cfg["made_for_kids"] = (os.environ["IN_KIDS"] == "ja")
           if os.environ.get("IN_AUTOSTOP") in ["ja", "nein"]:
               cfg["auto_stop"] = (os.environ["IN_AUTOSTOP"] == "ja")
 
@@ -197,7 +211,7 @@ jobs:
                   s_id = requests.get(f"{yt_base}/liveStreams?part=id&mine=true", headers=headers).json()["items"][0]["id"]
                   b_data = {
                       "snippet": {"title": titel, "description": cfg["beschreibung"], "scheduledStartTime": start_time.isoformat()},
-                      "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": False},
+                      "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": cfg["made_for_kids"],
                       "contentDetails": {"enableAutoStart": True, "enableAutoStop": cfg["auto_stop"], "latencyPreference": cfg["latenz"], "enableDvr": cfg["zurueckspulen_erlauben"], "recordFromStart": cfg["stream_aufzeichnen"], "enableEmbed": cfg["einbetten_erlauben"], "enableClosedCaptions": cfg["untertitel_erlauben"]}
                   }
                   video_id = requests.post(f"{yt_base}/liveBroadcasts?part=snippet,status,contentDetails", headers=headers, json=b_data).json()["id"]
@@ -211,7 +225,7 @@ jobs:
                   v_upd = {
                       "id": video_id,
                       "snippet": {"title": titel, "description": cfg["beschreibung"], "tags": cfg["tags"], "categoryId": cfg["kategorie_id"], "defaultLanguage": "de", "defaultAudioLanguage": "de"},
-                      "status": {"privacyStatus": ziel_status, "embeddable": cfg["einbetten_erlauben"], "publicStatsViewable": cfg["statistik_sichtbar"], "license": "youtube", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": False},
+                      "status": {"privacyStatus": ziel_status, "embeddable": cfg["einbetten_erlauben"], "publicStatsViewable": cfg["statistik_sichtbar"], "license": "youtube", "selfDeclaredMadeForKids": cfg["made_for_kids"], "selfDeclaredMadeForKids": cfg["made_for_kids"], "containsSyntheticMedia": False},
                       "recordingDetails": {"recordingDate": start_time.isoformat()},
                       "paidProductPlacementDetails": {"hasPaidProductPlacement": False}
                   }
