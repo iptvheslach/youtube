@@ -18,6 +18,7 @@
   "max_tage_loeschung": 120,
   "einbetten_erlauben": false,
   "zurueckspulen_erlauben": true,
+  "made_for_kids": true,
   "statistik_sichtbar": false,
   "stream_aufzeichnen": true,
   "untertitel_erlauben": false,
