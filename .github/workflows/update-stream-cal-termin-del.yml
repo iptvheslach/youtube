@@ -210,10 +210,26 @@ jobs:
               if not video_id:
                   s_id = requests.get(f"{yt_base}/liveStreams?part=id&mine=true", headers=headers).json()["items"][0]["id"]
                   b_data = {
-                      "snippet": {"title": titel, "description": cfg["beschreibung"], "scheduledStartTime": start_time.isoformat()},
-                      "status": {"privacyStatus": ziel_status, "selfDeclaredMadeForKids": cfg["made_for_kids"],
-                      "contentDetails": {"enableAutoStart": True, "enableAutoStop": cfg["auto_stop"], "latencyPreference": cfg["latenz"], "enableDvr": cfg["zurueckspulen_erlauben"], "recordFromStart": cfg["stream_aufzeichnen"], "enableEmbed": cfg["einbetten_erlauben"], "enableClosedCaptions": cfg["untertitel_erlauben"]}
+                      "snippet": {
+                          "title": titel,
+                          "description": cfg["beschreibung"],
+                          "scheduledStartTime": start_time.isoformat()
+                      },
+                      "status": {
+                          "privacyStatus": ziel_status,
+                          "selfDeclaredMadeForKids": cfg["made_for_kids"]
+                      },
+                      "contentDetails": {
+                          "enableAutoStart": True,
+                          "enableAutoStop": cfg["auto_stop"],
+                          "latencyPreference": cfg["latenz"],
+                          "enableDvr": cfg["zurueckspulen_erlauben"],
+                          "recordFromStart": cfg["stream_aufzeichnen"],
+                          "enableEmbed": cfg["einbetten_erlauben"],
+                          "enableClosedCaptions": cfg["untertitel_erlauben"]
+                      }
                   }
+
                   video_id = requests.post(f"{yt_base}/liveBroadcasts?part=snippet,status,contentDetails", headers=headers, json=b_data).json()["id"]
                   requests.post(f"{yt_base}/liveBroadcasts/bind?id={video_id}&part=id&streamId={s_id}", headers=headers).raise_for_status()
                   if os.path.exists("thumbnail.jpg"):
