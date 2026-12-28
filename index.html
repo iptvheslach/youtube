@@ -2,11 +2,42 @@
 <html lang='de'>
 <head>
   <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
   <title>Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach (03.01.2027)</title>
-  <meta http-equiv='refresh' content='0; url=https://youtu.be/WHEszt7kNMg'>
-  <script>window.location.href = 'https://youtu.be/WHEszt7kNMg';</script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; color: #1e293b; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
+    .card { background: #ffffff; max-width: 460px; width: 100%; padding: 36px 28px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); text-align: center; }
+    h1 { font-size: 1.45rem; margin: 0 0 12px; color: #0f172a; }
+    p { color: #475569; line-height: 1.5; margin: 0 0 24px; }
+    .timer { font-size: 1.15rem; font-weight: 600; color: #0284c7; background: #e0f2fe; padding: 12px; border-radius: 10px; margin-bottom: 24px; }
+    .btn { display: inline-block; background: #dc2626; color: #ffffff; text-decoration: none; font-weight: 600; padding: 14px 28px; border-radius: 10px; transition: background 0.2s; }
+    .btn:hover { background: #b91c1c; }
+  </style>
 </head>
 <body>
-  <p>Weiterleitung zum <a href='https://youtu.be/WHEszt7kNMg'>Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach (03.01.2027)</a>.</p>
+  <div class='card'>
+    <h1>Livestream aus der Neuapostolischen Kirche in Stuttgart-Heslach (03.01.2027)</h1>
+    <p>Herzlich willkommen zum Livestream unserer Gemeinde!</p>
+    <div id='countdown' class='timer'>Livestream bereit</div>
+    <a class='btn' href='https://youtu.be/WHEszt7kNMg'>▶ Jetzt auf YouTube öffnen</a>
+  </div>
+  <script>
+    const target = 1798965000000;
+    const el = document.getElementById('countdown');
+    function update() {
+      if (!target) return;
+      const diff = target - Date.now();
+      if (diff <= 0) {
+        el.textContent = 'Der Gottesdienst hat begonnen';
+        return;
+      }
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      el.textContent = 'Beginnt in: ' + (d > 0 ? d + 'T ' : '') + h + 'Std ' + m + 'Min ' + s + 'Sek';
+    }
+    update(); setInterval(update, 1000);
+  </script>
 </body>
 </html>
