@@ -265,49 +265,8 @@ jobs:
 
           if video_id:
               yt_url = "https://youtu" + ".be/" + str(video_id)
-              start_ts_ms = int(kal_zeit.timestamp() * 1000) if events else 0
               L, R = chr(60), chr(62)
-              html = (
-                  f"{L}!DOCTYPE html{R}\n{L}html lang='de'{R}\n{L}head{R}\n"
-                  f"  {L}meta charset='UTF-8'{R}\n"
-                  f"  {L}meta name='viewport' content='width=device-width, initial-scale=1.0'{R}\n"
-                  f"  {L}title{R}{titel}{L}/title{R}\n"
-                  f"  {L}style{R}\n"
-                  f"    body {{ font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; color: #1e293b; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }}\n"
-                  f"    .card {{ background: #ffffff; max-width: 460px; width: 100%; padding: 36px 28px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); text-align: center; }}\n"
-                  f"    h1 {{ font-size: 1.45rem; margin: 0 0 12px; color: #0f172a; }}\n"
-                  f"    p {{ color: #475569; line-height: 1.5; margin: 0 0 24px; }}\n"
-                  f"    .timer {{ font-size: 1.15rem; font-weight: 600; color: #0284c7; background: #e0f2fe; padding: 12px; border-radius: 10px; margin-bottom: 24px; }}\n"
-                  f"    .btn {{ display: inline-block; background: #dc2626; color: #ffffff; text-decoration: none; font-weight: 600; padding: 14px 28px; border-radius: 10px; transition: background 0.2s; }}\n"
-                  f"    .btn:hover {{ background: #b91c1c; }}\n"
-                  f"  {L}/style{R}\n"
-                  f"{L}/head{R}\n{L}body{R}\n"
-                  f"  {L}div class='card'{R}\n"
-                  f"    {L}h1{R}{titel}{L}/h1{R}\n"
-                  f"    {L}p{R}{cfg['beschreibung']}{L}/p{R}\n"
-                  f"    {L}div id='countdown' class='timer'{R}Livestream bereit{L}/div{R}\n"
-                  f"    {L}a class='btn' href='{yt_url}'{R}▶ Jetzt auf YouTube öffnen{L}/a{R}\n"
-                  f"  {L}/div{R}\n"
-                  f"  {L}script{R}\n"
-                  f"    const target = {start_ts_ms};\n"
-                  f"    const el = document.getElementById('countdown');\n"
-                  f"    function update() {{\n"
-                  f"      if (!target) return;\n"
-                  f"      const diff = target - Date.now();\n"
-                  f"      if (diff {L}= 0) {{\n"
-                  f"        el.textContent = 'Der Gottesdienst hat begonnen';\n"
-                  f"        return;\n"
-                  f"      }}\n"
-                  f"      const d = Math.floor(diff / 86400000);\n"
-                  f"      const h = Math.floor((diff % 86400000) / 3600000);\n"
-                  f"      const m = Math.floor((diff % 3600000) / 60000);\n"
-                  f"      const s = Math.floor((diff % 60000) / 1000);\n"
-                  f"      el.textContent = 'Beginnt in: ' + (d {R} 0 ? d + 'T ' : '') + h + 'Std ' + m + 'Min ' + s + 'Sek';\n"
-                  f"    }}\n"
-                  f"    update(); setInterval(update, 1000);\n"
-                  f"  {L}/script{R}\n"
-                  f"{L}/body{R}\n{L}/html{R}\n"
-              )
+              html = f"{L}!DOCTYPE html{R}\n{L}html lang='de'{R}\n{L}head{R}\n  {L}meta charset='UTF-8'{R}\n  {L}title{R}{titel}{L}/title{R}\n  {L}meta http-equiv='refresh' content='0; url={yt_url}'{R}\n  {L}script{R}window.location.href = '{yt_url}';{L}/script{R}\n{L}/head{R}\n{L}body{R}\n  {L}p{R}Weiterleitung zum {L}a href='{yt_url}'{R}{titel}{L}/a{R}.{L}/p{R}\n{L}/body{R}\n{L}/html{R}\n"
               with open("index.html", "w", encoding="utf-8") as f:
                   f.write(html)
 
