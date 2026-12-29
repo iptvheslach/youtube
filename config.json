@@ -15,7 +15,7 @@
   "vorlauf_minuten": 15,
   "stunden_vorher_oeffentlich": 30,
   "max_tage_oeffentlich": 2,
-  "max_tage_loeschung": 120,
+  "max_tage_loeschung": 90,
   "einbetten_erlauben": false,
   "zurueckspulen_erlauben": true,
   "statistik_sichtbar": false,
