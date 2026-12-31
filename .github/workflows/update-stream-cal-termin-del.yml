@@ -2,7 +2,7 @@ name: Livestream & Sichtbarkeit aus Nextcloud-Kalender Heslach Termine steuern u
 
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
       titel_vorlage:
@@ -27,6 +27,10 @@ on:
         type: string
       max_tage_loeschung:
         description: 'Tage bis Löschung (z. B. 60, 0 = nie) - leer = letzten Wert behalten'
+        required: false
+        type: string
+      max_laufzeit_minuten:
+        description: 'Minuten bis live gestoppt wird (z. B. 120) - leer = letzten Wert behalten'
         required: false
         type: string
       einbetten_erlauben:
@@ -90,6 +94,7 @@ jobs:
           IN_STUNDEN_OEFF: ${{ github.event.inputs.stunden_vorher_oeffentlich }}
           IN_TAGE_OEFF: ${{ github.event.inputs.max_tage_oeffentlich }}
           IN_TAGE_LOESCH: ${{ github.event.inputs.max_tage_loeschung }}
+          IN_MAX_LAUFZEIT_MINUTEN: ${{ github.event.inputs.max_laufzeit_minuten }}
           IN_EINBETTEN: ${{ github.event.inputs.einbetten_erlauben }}
           IN_DVR: ${{ github.event.inputs.zurueckspulen_erlauben }}
           IN_AUTOSTOP: ${{ github.event.inputs.auto_stop }}
@@ -111,6 +116,7 @@ jobs:
               "stunden_vorher_oeffentlich": 30,
               "max_tage_oeffentlich": 2,
               "max_tage_loeschung": 120,
+              "max_laufzeit_minuten": 120,
               "einbetten_erlauben": False,
               "zurueckspulen_erlauben": True,
               "statistik_sichtbar": False,
@@ -139,6 +145,8 @@ jobs:
               cfg["max_tage_oeffentlich"] = int(os.environ["IN_TAGE_OEFF"].strip())
           if os.environ.get("IN_TAGE_LOESCH", "").strip():
               cfg["max_tage_loeschung"] = int(os.environ["IN_TAGE_LOESCH"].strip())
+          if os.environ.get("IN_MAX_LAUFZEIT_MINUTEN", "").strip():
+              cfg["max_laufzeit_minuten"] = int(os.environ["IN_MAX_LAUFZEIT_MINUTEN"].strip())
           if os.environ.get("IN_EINBETTEN") in ["ja", "nein"]:
               cfg["einbetten_erlauben"] = (os.environ["IN_EINBETTEN"] == "ja")
           if os.environ.get("IN_DVR") in ["ja", "nein"]:
@@ -246,6 +254,24 @@ jobs:
                       "paidProductPlacementDetails": {"hasPaidProductPlacement": False}
                   }
                   requests.put(f"{yt_base}/videos?part=snippet,status,recordingDetails,paidProductPlacementDetails", headers=headers, json=v_upd).raise_for_status()
+         
+          # Aktive Livestreams prüfen und nach max_laufzeit_minuten automatisch beenden
+          if cfg.get("max_laufzeit_minuten", 0) > 0:
+              active_res = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=active&broadcastType=all&maxResults=50", headers=headers).json()
+              for item in active_res.get("items", []):
+                  act_id = item["id"]
+                  act_tit = item["snippet"].get("title", "")
+                  act_start_str = item["snippet"].get("actualStartTime")
+                  if act_start_str:
+                      act_start = datetime.fromisoformat(act_start_str.replace("Z", "+00:00")).astimezone(tz)
+                      laufzeit_min = (now - act_start).total_seconds() / 60
+                      if laufzeit_min >= cfg["max_laufzeit_minuten"]:
+                          tr_res = requests.post(
+                              f"{yt_base}/liveBroadcasts/transition?broadcastStatus=complete&id={act_id}&part=status",
+                              headers=headers
+                          )
+                          if tr_res.status_code == 200:
+                              print(f"Livestream '{act_tit}' nach {int(laufzeit_min)} Min. automatisch beendet.")
 
           completed = requests.get(f"{yt_base}/liveBroadcasts?part=snippet,status&broadcastStatus=completed&broadcastType=all&maxResults=50", headers=headers).json()
           for item in completed.get("items", []):
